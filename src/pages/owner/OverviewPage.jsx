@@ -1,0 +1,387 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Building2, Users, FileText, BriefcaseBusiness, Wallet, Receipt,
+  Download, RefreshCw, Search, ChevronUp, ChevronDown, AlertCircle,
+} from 'lucide-react';
+import { ownerApi } from '../../api/owner.js';
+import { downloadCsv } from '../../lib/downloadCsv.js';
+import { SubscriptionBadge } from './CompaniesListPage.jsx';
+
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+const n = (v) => Number(v || 0).toLocaleString('en-IN');
+const inr = (v) => `₹${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+// Compact money for the stat tiles — ₹1.2 Cr / ₹3.4 L / ₹12,000.
+const inrShort = (v) => {
+  const x = Number(v || 0);
+  if (Math.abs(x) >= 1e7) return `₹${(x / 1e7).toFixed(2)} Cr`;
+  if (Math.abs(x) >= 1e5) return `₹${(x / 1e5).toFixed(2)} L`;
+  return inr(x);
+};
+const ratio = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+
+// Column sets — one themed table per view keeps every number readable instead
+// of one 25-column horizontal scroll.
+const VIEWS = [
+  { key: 'pipeline', label: 'Pipeline' },
+  { key: 'revenue', label: 'Revenue' },
+  { key: 'inventory', label: 'Inventory & Plan' },
+];
+
+const COLUMNS = {
+  pipeline: [
+    { key: 'users', label: 'Users', get: (c) => c.users.total },
+    { key: 'queries', label: 'Queries', get: (c) => c.queries.total },
+    { key: 'activeQ', label: 'Active', get: (c) => c.queries.active },
+    { key: 'converted', label: 'Converted', get: (c) => c.queries.converted },
+    { key: 'lost', label: 'Lost', get: (c) => c.queries.lost },
+    // Blank rather than a 0% meter when there is no pipeline to win from.
+    { key: 'win', label: 'Win %', get: (c) => ratio(c.queries.converted, c.queries.total), meter: true, noTotal: true, blankWhen: (c) => !c.queries.total },
+    { key: 'quotes', label: 'Quotes', get: (c) => c.quotes.total },
+    { key: 'bookings', label: 'Bookings', get: (c) => c.bookings.total },
+    { key: 'onTrip', label: 'On Trip', get: (c) => c.bookings.onTrip },
+    { key: 'completed', label: 'Completed', get: (c) => c.bookings.completed },
+    { key: 'cancelled', label: 'Cancelled', get: (c) => c.bookings.cancelled },
+  ],
+  revenue: [
+    { key: 'booked', label: 'Booked Value', get: (c) => c.bookings.totalAmount, money: true },
+    { key: 'collected', label: 'Collected', get: (c) => c.bookings.paidAmount, money: true },
+    { key: 'due', label: 'Balance Due', get: (c) => c.bookings.balanceDue, money: true, tone: 'amber' },
+    { key: 'supplier', label: 'Supplier Paid', get: (c) => c.payments.outAmount, money: true },
+    { key: 'net', label: 'Net Cash', get: (c) => c.payments.net, money: true },
+    { key: 'pendIn', label: 'Pending In', get: (c) => c.installments.incomingPending, money: true },
+    { key: 'pendOut', label: 'Pending Out', get: (c) => c.installments.outgoingPending, money: true },
+    { key: 'overdue', label: 'Overdue', get: (c) => c.installments.overdueCount, tone: 'red' },
+    { key: 'invCount', label: 'Invoices', get: (c) => c.invoices.count },
+    { key: 'invAmt', label: 'Invoice Value', get: (c) => c.invoices.amount, money: true },
+    { key: 'gst', label: 'GST', get: (c) => c.invoices.tax, money: true },
+  ],
+  inventory: [
+    { key: 'hotels', label: 'Hotels', get: (c) => c.services.hotels },
+    { key: 'transport', label: 'Transport', get: (c) => c.services.transport },
+    { key: 'activities', label: 'Activities', get: (c) => c.services.activities },
+    { key: 'destinations', label: 'Destinations', get: (c) => c.services.destinations },
+    { key: 'activeUsers', label: 'Active Users', get: (c) => c.users.active },
+    { key: 'plan', label: 'Plan', get: (c) => c.subscription?.planName || '', render: (c) => c.subscription?.planName || '—', noTotal: true, text: true },
+    { key: 'expires', label: 'Expires', get: (c) => (c.subscription?.expiresAt ? new Date(c.subscription.expiresAt).getTime() : 0), render: (c) => (c.subscription?.expiresAt ? fmtDate(c.subscription.expiresAt) : 'Never'), noTotal: true, text: true },
+    { key: 'subPaid', label: 'Subscription Paid', get: (c) => c.subscription.paidTotal, money: true },
+    { key: 'lastSeen', label: 'Last Activity', get: (c) => (c.lastActivityAt ? new Date(c.lastActivityAt).getTime() : 0), render: (c) => (c.lastActivityAt ? fmtDate(c.lastActivityAt) : '—'), noTotal: true, text: true },
+  ],
+};
+
+// Everything, flattened — the CSV is never a subset of what the owner can see.
+const csvRows = (companies) => {
+  const head = [
+    'Company', 'Status', 'Plan', 'Expires', 'Created',
+    'Users', 'Active Users', 'Queries', 'Active Queries', 'Converted', 'Lost', 'Win %',
+    'Quotes', 'Bookings', 'Confirmed', 'On Trip', 'Completed', 'Cancelled',
+    'Booked Value', 'Collected', 'Balance Due', 'Customer Payments', 'Supplier Paid', 'Net Cash',
+    'Pending In', 'Pending Out', 'Overdue Installments',
+    'Invoices', 'Invoice Value', 'GST', 'Hotels', 'Transport', 'Activities', 'Destinations',
+    'Subscription Paid', 'Last Activity',
+  ];
+  const body = companies.map((c) => [
+    c.name,
+    !c.isActive ? 'Suspended' : c.subscriptionStatus,
+    c.subscription?.planName || '',
+    c.subscription?.expiresAt ? fmtDate(c.subscription.expiresAt) : 'Never',
+    fmtDate(c.createdAt),
+    c.users.total, c.users.active, c.queries.total, c.queries.active, c.queries.converted, c.queries.lost,
+    `${ratio(c.queries.converted, c.queries.total)}%`,
+    c.quotes.total, c.bookings.total, c.bookings.confirmed, c.bookings.onTrip, c.bookings.completed, c.bookings.cancelled,
+    c.bookings.totalAmount, c.bookings.paidAmount, c.bookings.balanceDue,
+    c.payments.inAmount, c.payments.outAmount, c.payments.net,
+    c.installments.incomingPending, c.installments.outgoingPending, c.installments.overdueCount,
+    c.invoices.count, c.invoices.amount, c.invoices.tax,
+    c.services.hotels, c.services.transport, c.services.activities, c.services.destinations,
+    c.subscription.paidTotal,
+    c.lastActivityAt ? fmtDate(c.lastActivityAt) : '',
+  ]);
+  return [head, ...body];
+};
+
+/* ---------- Pieces ---------- */
+
+// Stat tile: label · value (proportional figures — tabular is for table columns
+// only) · optional same-ramp meter · optional secondary line.
+function Tile({ icon: Icon, label, value, sub, meter }) {
+  return (
+    <div className="card flex h-full flex-col gap-2.5 p-4">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase leading-snug tracking-[0.07em] text-slate-400">{label}</p>
+        <Icon size={15} className="mt-px shrink-0 text-slate-300" />
+      </div>
+      <p className="text-[27px] font-bold leading-none tracking-tight text-slate-900">{value}</p>
+      {meter != null && (
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-brand-100" title={`${meter}%`}>
+          <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${Math.min(100, Math.max(0, meter))}%` }} />
+        </div>
+      )}
+      {sub && <p className="mt-auto text-[12px] leading-snug text-slate-500">{sub}</p>}
+    </div>
+  );
+}
+
+// Win-rate meter inside a dense cell — track and fill from the same ramp.
+function WinMeter({ value }) {
+  return (
+    <span className="flex items-center justify-end gap-2">
+      <span className="hidden h-1.5 w-11 overflow-hidden rounded-full bg-brand-100 lg:block">
+        <span className="block h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, value)}%` }} />
+      </span>
+      <span className="tabular-nums">{value}%</span>
+    </span>
+  );
+}
+
+function SortIcon({ active, dir }) {
+  if (!active) return <ChevronDown size={12} className="text-slate-300 opacity-0 transition group-hover/th:opacity-100" />;
+  return dir === 'asc'
+    ? <ChevronUp size={12} className="text-brand-600" />
+    : <ChevronDown size={12} className="text-brand-600" />;
+}
+
+/* ---------- Page ---------- */
+
+export default function OverviewPage() {
+  const { data, error, isLoading, isFetching, refetch } = useQuery({
+    queryKey: ['owner-overview'],
+    queryFn: ownerApi.getOverview,
+    retry: false,
+  });
+  const [view, setView] = useState('pipeline');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState({ key: 'name', dir: 'asc' });
+
+  const totals = data?.totals;
+  const cols = COLUMNS[view];
+
+  const rows = useMemo(() => {
+    const list = (data?.companies || []).filter((c) =>
+      c.name.toLowerCase().includes(search.trim().toLowerCase())
+    );
+    const col = cols.find((c) => c.key === sort.key);
+    const value = (c) => (sort.key === 'name' ? c.name.toLowerCase() : col ? col.get(c) : 0);
+    return [...list].sort((a, b) => {
+      const [x, y] = [value(a), value(b)];
+      const cmp = typeof x === 'string' ? x.localeCompare(y) : (x || 0) - (y || 0);
+      return sort.dir === 'asc' ? cmp : -cmp;
+    });
+  }, [data, search, sort, cols]);
+
+  const colTotal = (col) => rows.reduce((a, c) => a + (Number(col.get(c)) || 0), 0);
+  const toggleSort = (k) =>
+    setSort((s) => ({ key: k, dir: s.key === k && s.dir === 'desc' ? 'asc' : 'desc' }));
+
+  // Shared cell padding so header, body and footer line up exactly.
+  const cell = 'px-4 py-3';
+  const stickyCol = 'md:sticky md:left-0 md:z-10 md:border-r md:border-slate-200';
+
+  return (
+    <div>
+      {/* Page header */}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-h1 text-slate-900">Platform Overview</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
+            <span>Client-wise usage and revenue across every tenant company</span>
+            {data?.generatedAt && (
+              <>
+                <span className="text-slate-300">·</span>
+                <span className="tabular-nums">as of {new Date(data.generatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button className="btn-secondary" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} /> Refresh
+          </button>
+          <button
+            className="btn-secondary"
+            onClick={() => downloadCsv(csvRows(rows), `platform-overview-${new Date().toISOString().slice(0, 10)}.csv`)}
+            disabled={!rows.length}
+          >
+            <Download size={14} /> Export CSV
+          </button>
+        </div>
+      </div>
+
+      {isLoading && <p className="py-16 text-center text-sm text-slate-400">Loading platform data…</p>}
+
+      {!isLoading && error && (
+        <div className="card flex flex-col items-center gap-2 px-5 py-12 text-center">
+          <AlertCircle size={22} className="text-red-500" />
+          <p className="font-semibold text-slate-900">Couldn’t load the platform overview</p>
+          <p className="max-w-md text-sm text-slate-500">{error.message}</p>
+          <p className="max-w-md text-xs text-slate-400">
+            If this says the owner can’t access tenant APIs, the API server is running an older
+            build — restart it so <code className="rounded bg-slate-100 px-1">/api/owner/overview</code> is registered.
+          </p>
+          <button className="btn-primary mt-2" onClick={() => refetch()}>Try again</button>
+        </div>
+      )}
+
+      {totals && (
+        <>
+          {/* KPI row */}
+          <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <Tile
+              icon={Building2} label="Companies" value={n(totals.companies)}
+              sub={[
+                `${totals.activeCompanies} active`,
+                totals.suspended ? `${totals.suspended} suspended` : null,
+                totals.expired ? `${totals.expired} expired` : null,
+              ].filter(Boolean).join(' · ')}
+            />
+            <Tile icon={Users} label="Users" value={n(totals.users)} sub="across all client teams" />
+            <Tile
+              icon={FileText} label="Trip queries" value={n(totals.queries)}
+              sub={`${n(totals.activeQueries)} open · ${n(totals.quotes)} quotes built`}
+            />
+            <Tile
+              icon={BriefcaseBusiness} label="Bookings" value={n(totals.bookings)}
+              sub={`${inrShort(totals.bookedValue)} gross booking value`}
+            />
+            <Tile
+              icon={Wallet} label="Collected" value={inrShort(totals.collected)}
+              meter={ratio(totals.collected, totals.bookedValue)}
+              sub={`${ratio(totals.collected, totals.bookedValue)}% of booked · ${inrShort(totals.balanceDue)} outstanding`}
+            />
+            <Tile
+              icon={Receipt} label="Subscription revenue" value={inrShort(totals.subscriptionRevenue)}
+              sub={`${n(totals.invoices)} client GST invoices · ${inrShort(totals.gstCollected)} tax`}
+            />
+          </div>
+
+          {/* Toolbar */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-xs">
+              {VIEWS.map((v) => (
+                <button
+                  key={v.key}
+                  onClick={() => setView(v.key)}
+                  className={`rounded-[7px] px-3.5 py-1.5 text-[13px] font-semibold tracking-tight transition ${
+                    view === v.key ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <div className="relative">
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                className="input !w-60 !pl-9"
+                placeholder="Search company…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Client-wise table */}
+          <div className="card card-flush overflow-x-auto rt-wrap">
+            <table className="rt w-full border-collapse text-[13px]">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                  <th
+                    className={`group/th cursor-pointer whitespace-nowrap bg-slate-50/80 ${cell} ${stickyCol} md:min-w-[210px]`}
+                    onClick={() => toggleSort('name')}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      Company <SortIcon active={sort.key === 'name'} dir={sort.dir} />
+                    </span>
+                  </th>
+                  <th className={`whitespace-nowrap ${cell}`}>Status</th>
+                  {cols.map((c) => (
+                    <th
+                      key={c.key}
+                      className={`group/th cursor-pointer whitespace-nowrap text-right ${cell} ${sort.key === c.key ? 'text-brand-700' : ''}`}
+                      onClick={() => toggleSort(c.key)}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {c.label} <SortIcon active={sort.key === c.key} dir={sort.dir} />
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {!rows.length && (
+                  <tr>
+                    <td colSpan={cols.length + 2} className="px-4 py-12 text-center text-slate-400">
+                      No companies match “{search}”.
+                    </td>
+                  </tr>
+                )}
+                {rows.map((c) => (
+                  <tr key={c._id} className="group border-b border-slate-100 last:border-0 md:hover:bg-slate-50/70">
+                    <td data-card="title" className={`${cell} ${stickyCol} md:bg-white md:group-hover:bg-slate-50/70`}>
+                      <Link to={`/owner/companies/${c._id}`} className="flex items-center gap-2.5 group/name">
+                        <Building2 size={15} className="shrink-0 text-slate-300" />
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold text-slate-900 group-hover/name:text-brand-700">{c.name}</span>
+                          <span className="block text-[11px] font-normal text-slate-500">Client since {fmtDate(c.createdAt)}</span>
+                        </span>
+                      </Link>
+                    </td>
+                    <td data-th="Status" className={cell}><SubscriptionBadge org={c} /></td>
+                    {cols.map((col) => {
+                      const raw = col.get(c);
+                      const blank = col.blankWhen ? col.blankWhen(c) : !col.text && !raw;
+                      const text = col.meter ? <WinMeter value={raw} />
+                        : col.render ? col.render(c)
+                        : col.money ? inr(raw) : n(raw);
+                      return (
+                        <td
+                          key={col.key}
+                          data-th={col.label}
+                          className={`${cell} text-right tabular-nums ${
+                            blank ? 'text-slate-400'
+                              : col.tone === 'amber' ? 'font-semibold text-amber-600'
+                              : col.tone === 'red' ? 'font-semibold text-red-600'
+                              : 'text-slate-700'
+                          }`}
+                        >
+                          {blank ? '–' : text}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+              {rows.length > 1 && (
+                <tfoot>
+                  <tr className="border-t border-slate-300 bg-slate-50 text-slate-900">
+                    <th data-card="title" className={`bg-slate-50 text-left font-bold ${cell} ${stickyCol}`}>
+                      All clients ({rows.length})
+                    </th>
+                    <th className={`rt-desktop ${cell}`} />
+                    {cols.map((col) => {
+                      const t = colTotal(col);
+                      return (
+                        <th
+                          key={col.key}
+                          data-th={col.label}
+                          className={`${cell} text-right font-bold tabular-nums ${col.noTotal || !t ? 'text-slate-300' : ''}`}
+                        >
+                          {col.noTotal ? '–' : !t ? '–' : col.money ? inr(t) : n(t)}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+
+          <p className="mt-2.5 text-[12px] text-slate-400">
+            Click any column header to sort · click a company to open its full breakdown · Export CSV includes every metric, not just this view.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,232 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    /* Base size — scales all rem-based type & spacing across the app. */
+    font-size: 15.5px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-surface text-[15.5px] text-slate-600 leading-normal;
+    font-feature-settings: 'calt' 1, 'ss01' 1;
+    letter-spacing: -0.006em;
+  }
+  p {
+    @apply leading-prose;
+  }
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    @apply bg-brand-200 text-brand-900;
+  }
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-slate-300/80;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-slate-400;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold tracking-tight transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 hover:shadow-md active:scale-[.98];
+  }
+  .btn-secondary {
+    @apply btn border border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50 active:scale-[.98];
+  }
+  .btn-ghost {
+    @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-800;
+  }
+  .input {
+    @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-800 shadow-xs outline-none transition-all duration-100 placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200/70;
+  }
+  .label {
+    @apply mb-1.5 block text-[13px] font-bold text-slate-900;
+  }
+  .label-optional {
+    @apply font-medium normal-case tracking-normal text-slate-400;
+  }
+  .card {
+    @apply rounded-xl border border-slate-200/70 bg-white p-4 shadow-soft;
+  }
+  .card-compact {
+    @apply p-4;
+  }
+  .card-flush {
+    @apply p-0;
+  }
+  .card-interactive {
+    @apply cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md;
+  }
+  .pill {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .pill-neutral {
+    @apply pill bg-slate-100 text-slate-700;
+  }
+  .pill-brand {
+    @apply pill bg-brand-50 text-brand-700;
+  }
+  .pill-success {
+    @apply pill bg-emerald-100 text-emerald-700;
+  }
+  .pill-warning {
+    @apply pill bg-amber-100 text-amber-700;
+  }
+  .pill-error {
+    @apply pill bg-red-100 text-red-700;
+  }
+  .pill-info {
+    @apply pill bg-blue-100 text-blue-700;
+  }
+  .surface-bar {
+    @apply border-b border-slate-200/70 bg-white/70 backdrop-blur;
+  }
+  .link {
+    @apply font-semibold text-brand-700 transition-colors duration-150 hover:text-brand-800 hover:underline;
+  }
+  .stat {
+    @apply text-2xl font-bold tracking-tight tabular-nums text-slate-900;
+  }
+  .heading-h1 {
+    @apply text-h1 text-slate-900;
+  }
+  .heading-h2 {
+    @apply text-h2 text-slate-900;
+  }
+  .heading-h3 {
+    @apply text-h3 text-slate-900;
+  }
+  .heading-h4 {
+    @apply text-h4 text-slate-900;
+  }
+  .page-container {
+    @apply w-full px-6;
+  }
+  .kbd {
+    @apply inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-500;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  /* Swipeable strips (tabs, chip rows) — scrollable but no visible bar. */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* RichTextEditor placeholder */
+[contenteditable][data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  pointer-events: none;
+}
+/* RichTextEditor rendered HTML styles */
+.rich-content h3 { font-size: 1rem; font-weight: 700; margin: 0.25rem 0; }
+.rich-content ul { list-style: disc; padding-left: 1.25rem; margin: 0.25rem 0; }
+.rich-content ol { list-style: decimal; padding-left: 1.25rem; margin: 0.25rem 0; }
+
+/* --- Mobile card tables ----------------------------------------------
+   Add `rt` to a <table> (and `rt-wrap` to its scrolling wrapper) and
+   data-th="Column label" to each data cell: below md the table renders
+   as stacked cards — one card per row, each cell a labelled line.
+   - data-card="title" on a cell makes it the card heading (no label)
+   - cells without data-th (checkboxes, action kebabs) right-align
+   Desktop rendering is completely untouched. */
+@media (max-width: 767px) {
+  .rt-wrap {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  table.rt {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  table.rt thead { display: none; }
+  table.rt tbody, table.rt tfoot { display: block; }
+  table.rt tbody + tbody, table.rt tfoot { margin-top: 0.75rem; }
+  table.rt tr {
+    display: block;
+    background: #fff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 0.75rem;
+    padding: 0.55rem 0.9rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  }
+  table.rt tr + tr { margin-top: 0.75rem; }
+  table.rt td, table.rt tbody th, table.rt tfoot th {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    padding: 0.3rem 0 !important;
+    border: 0 !important;
+    text-align: right;
+    max-width: none !important;
+    width: auto !important;
+    /* Sembark-style cards: values read bold and dark, labels stay muted. */
+    font-weight: 600;
+    color: #0f172a;
+  }
+  table.rt td[data-th]::before,
+  table.rt tfoot th[data-th]::before {
+    content: attr(data-th);
+    flex-shrink: 0;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #94a3b8;
+    text-align: left;
+  }
+  /* Cells that only make sense in the desktop grid (rank numbers, spacers). */
+  table.rt .rt-desktop { display: none !important; }
+  table.rt td[data-card='title'] {
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  table.rt td:not([data-th]):not([data-card='title']) { justify-content: flex-end; }
+  table.rt td:empty { display: none; }
+}
+
+@media print {
+  .print\:hidden {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+}
