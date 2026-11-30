@@ -271,6 +271,10 @@ const lostMut = useMutation({
               <span className={cn('rounded px-2 py-0.5 text-xs font-medium', STATUS_BADGE[q.status])}>{ALL_LABEL[q.status] || q.status}</span>
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+              {/* The agency's own reference — what an agent reads out when the guest calls. */}
+              {q.referenceId && (
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">{q.referenceId}</span>
+              )}
               <span className="flex items-center gap-1"><Calendar size={12} /> {q.startDate ? format(new Date(q.startDate), 'd MMM, yyyy') : 'Flexible'} · {q.nights}N, {q.days}D</span>
               <span className="flex items-center gap-1"><Users size={12} /> {paxLabel(q.pax)}</span>
               <span className="flex items-center gap-1"><Phone size={12} /> {q.guest?.phones?.[0] ? `+${q.guest.phones[0].countryCode} ${q.guest.phones[0].number}` : '—'}</span>

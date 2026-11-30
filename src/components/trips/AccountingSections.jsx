@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
+import AddressSearch from '../form/AddressSearch.jsx';
 import { Plus, Pencil, Trash2, FileText, Info, RefreshCw, MessageSquare } from 'lucide-react';
 import { queriesApi } from '../../api/queries.js';
 import { quotesApi } from '../../api/quotes.js';
@@ -321,6 +322,11 @@ function ProformaForm({ initial, org, pending, onCancel, onSave }) {
           {editSeller ? (
             <div className="space-y-2">
               <div><label className="label">Name</label><input className="input" value={form.seller?.name || ''} onChange={(e) => set({ seller: { ...form.seller, name: e.target.value } })} /></div>
+              <AddressSearch
+                label="Find on Google"
+                hint="Optional. Writes the full address into the box below, which stays editable."
+                onPick={(d) => d?.formattedAddress && set({ seller: { ...form.seller, address: d.formattedAddress } })}
+              />
               <div><label className="label">Address</label><textarea rows={3} className="input" value={form.seller?.address || ''} onChange={(e) => set({ seller: { ...form.seller, address: e.target.value } })} /></div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div><label className="label">Phone</label><input className="input" value={form.seller?.phone || ''} onChange={(e) => set({ seller: { ...form.seller, phone: e.target.value } })} /></div>

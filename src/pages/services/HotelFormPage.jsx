@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { hotelsApi } from '../../api/services.js';
 import { destinationsApi } from '../../api/masterData.js';
 import { citiesApi, statesApi } from '../../api/locations.js';
+import { placesApi } from '../../api/places.js';
 import AsyncSelect from '../../components/form/AsyncSelect.jsx';
 import CreatableSelect from '../../components/form/CreatableSelect.jsx';
 import FormSection from '../../components/form/FormSection.jsx';
@@ -14,6 +15,26 @@ import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
 const COUNTRY_CODES = [
   { code: '91', label: '91-IN' }, { code: '1', label: '1-US' }, { code: '44', label: '44-UK' }, { code: '971', label: '971-AE' },
 ];
+// A City or State chosen from its picker carries the real row's _id. A name that only ever
+// came from Google, or that an older hotel stored as plain text, has no row behind it — such
+// an option holds the name alone, and the matching `*Ref` is then left out rather than filled
+// with a string Mongo cannot cast to an ObjectId.
+const isObjectId = (v) => /^[0-9a-fA-F]{24}$/.test(String(v ?? ''));
+
+/** Looks a place name up in the real City/State collection, so a hotel joins the same row
+ *  every other hotel in that town uses. No match means the name travels on its own. */
+const linkByName = async (api, name) => {
+  const term = String(name || '').trim();
+  if (!term) return null;
+  try {
+    const hit = (await api.search(term)).find((o) => o?.name?.toLowerCase() === term.toLowerCase());
+    return hit ? { _id: hit._id, name: hit.name } : { name: term };
+  } catch {
+    // The lookup is a convenience; losing it must not cost the agent the address Google found.
+    return { name: term };
+  }
+};
+
 const emptyGroup = () => ({ roomTypes: [], allowedExtraBeds: 0, rooms: '', aweb: 1, cweb: 1, cnb: 0 });
 const emptyInterval = () => ({ start: '', end: '' });
 
@@ -57,6 +78,7 @@ export default function HotelFormPage() {
   const [form, setForm] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [placeLoading, setPlaceLoading] = useState(false);
   const [quickAdd, setQuickAdd] = useState(false);
 
   const { data: existing } = useQuery({ queryKey: ['hotel', id], queryFn: () => hotelsApi.get(id), enabled: isEdit });
@@ -72,8 +94,8 @@ export default function HotelFormPage() {
     setForm({
       name: existing.name || '', groupName: existing.groupName || '', stars: existing.stars || 3,
       locationLabel: loc.label || existing.locationLabel || '', destinations: existing.destinations || [],
-      cityObj: existing.location?.cityRef ? { _id: String(existing.location.cityRef), name: loc.city || '' } : (loc.city ? { _id: loc.city, name: loc.city } : null),
-      stateObj: existing.location?.stateRef ? { _id: String(existing.location.stateRef), name: loc.state || '' } : (loc.state ? { _id: loc.state, name: loc.state } : null),
+      cityObj: loc.cityRef ? { _id: String(loc.cityRef), name: loc.city || '' } : (loc.city ? { name: loc.city } : null),
+      stateObj: loc.stateRef ? { _id: String(loc.stateRef), name: loc.state || '' } : (loc.state ? { name: loc.state } : null),
       country: loc.country || 'India', pin: loc.pin || '',
       street: loc.street || existing.address || '', locality: loc.locality || '', landmark: loc.landmark || '',
       phones: existing.phones?.length ? existing.phones : [{ countryCode: '91', number: '' }], email: existing.email || '',
@@ -90,6 +112,42 @@ export default function HotelFormPage() {
 
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const setEvt = (k) => (e) => set(k)(e.target.value);
+
+  // A place picked from the Location search fills the address block below it. Only empty
+  // fields are written: an agent who has already corrected the city for a resort Google puts
+  // in the wrong town must not have that correction wiped by the lookup.
+  const pickPlace = async (opt) => {
+    if (!opt) { set('locationLabel')(''); return; }
+    set('locationLabel')(opt.name || '');
+    // Typed rather than chosen (no Google place behind it) — nothing to look up.
+    if (!opt._id || opt._id === opt.name) return;
+    setPlaceLoading(true);
+    try {
+      const d = await placesApi.get(opt._id);
+      // Google answers with names, not rows. Resolve them before touching the form — a
+      // name put straight into `_id` is what used to reach the API as a cityRef and fail
+      // the save with: Cast to ObjectId failed for value Bengaluru.
+      const [cityOpt, stateOpt] = await Promise.all([
+        linkByName(citiesApi, form.cityObj ? '' : d.city),
+        linkByName(statesApi, form.stateObj ? '' : d.state),
+      ]);
+      setForm((f) => ({
+        ...f,
+        locationLabel: d.formattedAddress || opt.name || f.locationLabel,
+        cityObj: f.cityObj || cityOpt,
+        stateObj: f.stateObj || stateOpt,
+        country: f.country && f.country !== 'India' ? f.country : (d.country || f.country),
+        pin: f.pin || d.pin || '',
+        street: f.street || d.street || '',
+        locality: f.locality || d.locality || '',
+      }));
+    } catch (err) {
+      // The address block stays hand-typed; the agent is told why rather than left wondering.
+      toast.error(err.message || 'Could not fetch that address');
+    } finally {
+      setPlaceLoading(false);
+    }
+  };
   const setGroup = (i, patch) => set('roomGroups')(form.roomGroups.map((g, idx) => (idx === i ? { ...g, ...patch } : g)));
   const setPhone = (i, patch) => set('phones')(form.phones.map((p, idx) => (idx === i ? { ...p, ...patch } : p)));
 
@@ -105,9 +163,9 @@ export default function HotelFormPage() {
         location: {
           label: form.locationLabel,
           city: form.cityObj?.name || '',
-          cityRef: form.cityObj?._id || undefined,
+          cityRef: isObjectId(form.cityObj?._id) ? form.cityObj._id : undefined,
           state: form.stateObj?.name || '',
-          stateRef: form.stateObj?._id || undefined,
+          stateRef: isObjectId(form.stateObj?._id) ? form.stateObj._id : undefined,
           country: form.country, pin: form.pin,
           street: form.street, locality: form.locality, landmark: form.landmark,
         },
@@ -173,8 +231,21 @@ export default function HotelFormPage() {
             </div>
             <div>
               <label className="label">Location</label>
-              <input className="input" placeholder="e.g. City, State, Name" value={form.locationLabel} onChange={setEvt('locationLabel')} />
-              <p className="mt-1 text-xs text-slate-400">Hotel's city location. Must match with uploaded data. Used during filters and quote sharing.</p>
+              {/* Searches Google and fills the address block below from whatever is picked, so
+                  city / state / country / pin stop being three spellings of the same place. */}
+              <AsyncSelect
+                loadOptions={(q) => placesApi.search(q)}
+                value={form.locationLabel ? { _id: form.locationLabel, name: form.locationLabel } : null}
+                onChange={pickPlace}
+                creatable
+                onCreate={(name) => ({ _id: name, name })}
+                placeholder="Search an address, hotel or landmark…"
+              />
+              <p className="mt-1 text-xs text-slate-400">
+                {placeLoading
+                  ? 'Fetching address details…'
+                  : 'Pick a place and the city, state, country and pin code below fill in. You can still type your own.'}
+              </p>
               {submitted && !form.locationLabel.trim() && <RequiredHint>Please provide location for hotel</RequiredHint>}
             </div>
             <div>

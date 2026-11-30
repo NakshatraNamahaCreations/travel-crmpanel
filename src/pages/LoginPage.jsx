@@ -65,6 +65,8 @@ export default function LoginPage() {
     return () => clearInterval(t);
   }, []);
 
+  // Already signed in to THIS area — send them on. /owner/login reads the owner session, so an
+  // agent signed in on another tab does not bounce the owner form back into the CRM.
   if (!loading && isAuthenticated) {
     return <Navigate to={user?.role === 'owner' ? '/owner/companies' : from} replace />;
   }

@@ -1,9 +1,27 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { X, ChevronDown, Plus, Loader2 } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback, useMemo, useId } from 'react';
+import { X, ChevronDown, Plus, Loader2, Check } from 'lucide-react';
 import { cn } from '../../lib/cn.js';
 
 const getId = (o) => o?._id ?? o?.id ?? o;
 const getLabel = (o) => o?.name ?? o?.label ?? String(o);
+
+/**
+ * Shows which part of a label the search matched, so a list of near-identical names explains
+ * itself rather than leaving the agent to compare strings.
+ */
+function Highlight({ text, term }) {
+  const q = term.trim();
+  if (!q) return text;
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return text;
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark className="bg-transparent font-semibold text-slate-900">{text.slice(i, i + q.length)}</mark>
+      {text.slice(i + q.length)}
+    </>
+  );
+}
 
 /**
  * Async searchable select.
@@ -25,15 +43,28 @@ export default function AsyncSelect({
   onChange,
   isMulti = false,
   creatable = false,
+  // Default differs by capability: a picker that can mint a new row says so. "Type to
+  // search..." on a creatable field reads as a closed list, so agents opened it, saw five
+  // names, and concluded there was no way to add a sixth.
   onCreate,
   checklist = true,
-  placeholder = 'Type to search...',
+  placeholder,
+  disabled = false,
 }) {
+  const canCreate = creatable && !!onCreate;
+  const hint = placeholder ?? (canCreate ? 'Type to search or add…' : 'Type to search...');
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
+  // Which row the keyboard is on. -1 while nothing is highlighted, so opening the list does
+  // not pre-select a row the agent did not aim at.
+  const [active, setActive] = useState(-1);
   const ref = useRef(null);
+  const inputRef = useRef(null);
+  const listRef = useRef(null);
+  const listboxId = useId();
 
   const selected = isMulti ? (Array.isArray(value) ? value : []) : value ? [value] : [];
   const selectedIds = selected.map(getId);
@@ -41,15 +72,15 @@ export default function AsyncSelect({
   // Debounced fetch when the dropdown is open.
   useEffect(() => {
     if (!open) return;
-    let active = true;
+    let active_ = true;
     setLoading(true);
     const t = setTimeout(() => {
       Promise.resolve(loadOptions(search))
-        .then((opts) => active && setOptions(opts || []))
-        .finally(() => active && setLoading(false));
+        .then((opts) => active_ && setOptions(opts || []))
+        .finally(() => active_ && setLoading(false));
     }, 220);
     return () => {
-      active = false;
+      active_ = false;
       clearTimeout(t);
     };
   }, [search, open, loadOptions]);
@@ -83,39 +114,100 @@ export default function AsyncSelect({
   const exactExists = options.some(
     (o) => getLabel(o).toLowerCase() === search.trim().toLowerCase()
   );
-  const showCreate = creatable && search.trim() && !exactExists && !!onCreate;
+  const showCreate = canCreate && !!search.trim() && !exactExists;
 
   const handleCreate = async () => {
-    const created = await onCreate(search.trim());
-    if (created) pick(created);
+    if (creating) return;
+    setCreating(true);
+    try {
+      const created = await onCreate(search.trim());
+      if (created) pick(created);
+    } finally {
+      setCreating(false);
+    }
   };
 
-  const available = options
-    .filter((o) => !selectedIds.includes(getId(o)))
-    .sort((a, b) => getLabel(a).localeCompare(getLabel(b), undefined, { sensitivity: 'base', numeric: true }));
+  // Multi keeps what is already chosen IN the list, ticked, so the checkbox means what it
+  // looks like — tick to add, untick to drop. Filtering chosen rows out made clicking a
+  // checkbox delete the row instead of ticking it, which reads as the list losing options.
+  // Single-select has no checkbox and nothing to toggle, so the current value stays out.
+  const available = useMemo(
+    () => options
+      .filter((o) => isMulti || !selectedIds.includes(getId(o)))
+      .sort((a, b) => getLabel(a).localeCompare(getLabel(b), undefined, { sensitivity: 'base', numeric: true })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [options, isMulti, selectedIds.join(',')]
+  );
+
+  // One flat list so the arrow keys walk the options and the "Add …" row alike — a creatable
+  // select where the new-value row can only be reached with the mouse is half a keyboard UI.
+  const rowCount = available.length + (showCreate ? 1 : 0);
+
+  // A changing result set must not leave the highlight pointing past the end of the list.
+  useEffect(() => { setActive((i) => (i >= rowCount ? rowCount - 1 : i)); }, [rowCount]);
+
+  // Keep the highlighted row in view when it is driven by the keyboard rather than the mouse.
+  useEffect(() => {
+    if (active < 0 || !listRef.current) return;
+    listRef.current.querySelector(`[data-row="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+
+  /** Tick adds, untick removes — a chosen row stays put instead of jumping out of the list. */
+  const toggle = (opt) => {
+    if (isMulti && selectedIds.includes(getId(opt))) { remove(opt); setSearch(''); return; }
+    pick(opt);
+  };
+
+  const commit = (i) => {
+    if (i < 0) return;
+    if (i < available.length) toggle(available[i]);
+    else if (showCreate) handleCreate();
+  };
+
+  const onKeyDown = (e) => {
+    if (disabled) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) { setOpen(true); return; }
+      if (!rowCount) return;
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((i) => (i < 0 ? (step > 0 ? 0 : rowCount - 1) : (i + step + rowCount) % rowCount));
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (open && active >= 0) { e.preventDefault(); commit(active); }
+      else if (open && showCreate && !available.length) { e.preventDefault(); handleCreate(); }
+      return;
+    }
+    if (e.key === 'Escape') { setOpen(false); setActive(-1); return; }
+    // Backspace on an empty box takes the last selection off — the shortcut anyone who uses
+    // tag inputs reaches for first.
+    if (e.key === 'Backspace' && !search && isMulti && selected.length) {
+      remove(selected[selected.length - 1]);
+    }
+  };
+
+  const openList = () => { if (!disabled) { setOpen(true); inputRef.current?.focus(); } };
 
   return (
     <div className="relative" ref={ref}>
       <div
         className={cn(
-          'flex min-h-[42px] w-full flex-wrap items-center gap-1.5 rounded-xl border bg-white px-2 py-1.5 text-sm shadow-sm transition-colors',
-          open ? 'border-brand-500 ring-2 ring-brand-200' : 'border-slate-200'
+          'flex min-h-[42px] w-full flex-wrap items-center gap-1.5 rounded-xl border bg-white px-2 py-1.5 text-sm shadow-sm transition-all',
+          disabled && 'cursor-not-allowed bg-slate-50 opacity-70',
+          !disabled && 'cursor-text',
+          open ? 'border-brand-500 ring-2 ring-brand-200' : 'border-slate-200 hover:border-slate-300'
         )}
-        onClick={() => setOpen(true)}
+        onClick={openList}
       >
         {isMulti && !checklist &&
           selected.map((opt) => (
-            <span
-              key={getId(opt)}
-              className="pill-brand"
-            >
+            <span key={getId(opt)} className="pill-brand">
               {getLabel(opt)}
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  remove(opt);
-                }}
+                aria-label={`Remove ${getLabel(opt)}`}
+                onClick={(e) => { e.stopPropagation(); remove(opt); }}
               >
                 <X size={12} />
               </button>
@@ -126,84 +218,150 @@ export default function AsyncSelect({
           <span className="flex-1 truncate text-gray-900">{getLabel(value)}</span>
         ) : (
           <input
-            className="min-w-[80px] flex-1 bg-transparent outline-none placeholder-gray-400"
-            placeholder={selected.length && !isMulti ? '' : placeholder}
+            ref={inputRef}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listboxId}
+            aria-autocomplete="list"
+            aria-activedescendant={open && active >= 0 ? `${listboxId}-${active}` : undefined}
+            autoComplete="off"
+            disabled={disabled}
+            className="min-w-[80px] flex-1 bg-transparent outline-none placeholder-gray-400 disabled:cursor-not-allowed"
+            placeholder={selected.length && !isMulti ? '' : hint}
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setOpen(true);
-            }}
-            onFocus={() => setOpen(true)}
+            onChange={(e) => { setSearch(e.target.value); setOpen(true); setActive(-1); }}
+            onFocus={() => !disabled && setOpen(true)}
+            onKeyDown={onKeyDown}
           />
         )}
 
         <span className="ml-auto flex items-center gap-1 text-gray-400">
-          {!isMulti && value && (
+          {isMulti && selected.length > 0 && (
+            <span className="text-[11.5px] font-medium text-slate-400">{selected.length}</span>
+          )}
+          {!isMulti && value && !disabled && (
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                remove(value);
-              }}
+              aria-label="Clear"
+              className="rounded p-0.5 hover:bg-slate-100 hover:text-slate-600"
+              onClick={(e) => { e.stopPropagation(); remove(value); }}
             >
               <X size={14} />
             </button>
           )}
-          <ChevronDown size={16} />
+          <ChevronDown size={16} className={cn('transition-transform', open && 'rotate-180')} />
         </span>
       </div>
 
       {checklist && isMulti && selected.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-1.5 flex flex-wrap gap-1">
           {selected.map((opt) => (
-            <label
+            <span
               key={getId(opt)}
-              className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50/70 px-2.5 py-1 text-[12.5px] font-medium text-brand-700 transition hover:border-brand-300"
-              title="Untick to remove"
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 py-0.5 pl-2 pr-1 text-[12px] text-slate-700"
             >
-              <input
-                type="checkbox"
-                checked
-                onChange={() => remove(opt)}
-                className="h-3.5 w-3.5 rounded border-brand-300 text-brand-600 focus:ring-brand-500"
-              />
               {getLabel(opt)}
-            </label>
+              <button
+                type="button"
+                aria-label={`Remove ${getLabel(opt)}`}
+                className="rounded text-slate-400 transition hover:text-slate-700"
+                onClick={() => remove(opt)}
+              >
+                <X size={11} />
+              </button>
+            </span>
           ))}
         </div>
       )}
 
       {open && (
-        <div className="absolute z-50 mt-1 max-h-64 w-full animate-scale-in overflow-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
-          {loading && (
-            <div className="flex items-center gap-2 px-3 py-2 text-sm text-gray-400">
-              <Loader2 size={14} className="animate-spin" /> Searching…
-            </div>
-          )}
-          {!loading && available.length === 0 && !showCreate && (
-            <div className="px-3 py-2 text-sm text-gray-400">No results</div>
-          )}
-          {!loading &&
-            available.map((opt) => (
-              <button
-                type="button"
-                key={getId(opt)}
-                onClick={() => pick(opt)}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-              >
-                {checklist && isMulti && <span className="h-3.5 w-3.5 shrink-0 rounded border border-slate-300 bg-white" />}
-                {getLabel(opt)}
-              </button>
-            ))}
-          {showCreate && (
-            <button
-              type="button"
-              onClick={handleCreate}
-              className="flex w-full items-center gap-2 border-t border-gray-100 px-3 py-2 text-left text-sm font-medium text-brand-600 hover:bg-brand-50"
-            >
-              <Plus size={14} /> Add “{search.trim()}”
-            </button>
-          )}
+        <div className="absolute z-50 mt-1 w-full max-w-[320px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg animate-scale-in">
+          <ul
+            id={listboxId}
+            role="listbox"
+            aria-multiselectable={isMulti || undefined}
+            ref={listRef}
+            className="max-h-[196px] overflow-auto overscroll-contain py-0.5"
+          >
+            {loading && (
+              <li className="flex items-center gap-2 px-2.5 py-1 text-[12.5px] leading-[18px] text-slate-400">
+                <Loader2 size={13} className="animate-spin" /> Searching…
+              </li>
+            )}
+
+            {!loading && !rowCount && (
+              <li className="px-2.5 py-1 text-[12.5px] leading-[18px] text-slate-400">
+                {search.trim() ? `No match for “${search.trim()}”` : 'Nothing to choose from'}
+              </li>
+            )}
+
+            {!loading && available.map((opt, i) => {
+              const on = i === active;
+              const chosen = selectedIds.includes(getId(opt));
+              return (
+                <li key={getId(opt)}>
+                  <button
+                    type="button"
+                    id={`${listboxId}-${i}`}
+                    data-row={i}
+                    role="option"
+                    aria-selected={chosen}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => toggle(opt)}
+                    className={cn(
+                      'flex w-full items-center gap-2 px-2.5 py-1 text-left text-[12.5px] leading-[18px]',
+                      on && 'bg-slate-100',
+                      chosen ? 'font-medium text-slate-900' : 'text-slate-600'
+                    )}
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      <Highlight text={getLabel(opt)} term={search} />
+                    </span>
+                    {/* A tick on the right rather than a box on the left: the row stays a row,
+                        and the list reads as names instead of a column of empty squares. */}
+                    {chosen && <Check size={13} strokeWidth={2.75} className="shrink-0 text-brand-600" />}
+                  </button>
+                </li>
+              );
+            })}
+
+            {!loading && showCreate && (() => {
+              const i = available.length;
+              const on = i === active;
+              return (
+                <li className={cn(available.length && 'mt-1 border-t border-slate-100 pt-1')}>
+                  <button
+                    type="button"
+                    id={`${listboxId}-${i}`}
+                    data-row={i}
+                    role="option"
+                    aria-selected={false}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={handleCreate}
+                    disabled={creating}
+                    className={cn(
+                      'flex w-full items-center gap-2 px-2.5 py-1 text-left text-[12.5px] leading-[18px] font-medium text-brand-600 disabled:opacity-60',
+                      on && 'bg-slate-100'
+                    )}
+                  >
+                    {creating
+                      ? <Loader2 size={13} className="shrink-0 animate-spin" />
+                      : <Plus size={13} className="shrink-0" />}
+                    <span className="min-w-0 flex-1 truncate">Add “{search.trim()}”</span>
+                  </button>
+                </li>
+              );
+            })()}
+
+            {/* The "Add …" row cannot appear until something has been typed, so with the box
+                empty a creatable picker looks exactly like a fixed list. This line is the only
+                thing that says otherwise, and it costs one row. */}
+            {!loading && canCreate && !search.trim() && (
+              <li className={cn('px-2.5 py-1 text-[11.5px] text-slate-400', available.length && 'mt-1 border-t border-slate-100 pt-1.5')}>
+                Not in the list? Type a name to add it.
+              </li>
+            )}
+          </ul>
         </div>
       )}
     </div>

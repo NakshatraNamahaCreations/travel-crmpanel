@@ -17,13 +17,16 @@ export const PERMISSION_MODULES = [
   { key: 'settings', label: 'Organization Profile', actions: ['edit'] },
   { key: 'imports', label: 'Excel Imports', actions: ['create'] },
   { key: 'users', label: 'Users', actions: ['create', 'edit', 'delete'] },
+  { key: 'whatsapp', label: 'WhatsApp Templates', actions: ['create', 'edit', 'delete'] },
+  { key: 'leads', label: 'Lead Sources, Tracking & Assignment', actions: ['edit', 'assign'] },
 ];
 
 export const ACTION_LABELS = {
-  create: 'Create',
+  create: 'Create / Add',
   edit: 'Edit',
   delete: 'Delete',
-  cancel: 'Cancel',
+  cancel: 'Cancel / Delete',
+  assign: 'Reassign leads',
 };
 
 export const ALL_PERMISSIONS = PERMISSION_MODULES.flatMap((m) =>

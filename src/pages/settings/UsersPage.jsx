@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, UserCheck, UserX, Trash2 } from 'lucide-react';
+import { Plus, Pencil, UserCheck, UserX, Trash2, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { usersApi } from '../../api/settings.js';
+import { rolePermissionsApi } from '../../api/rolePermissions.js';
+import RolePermissionsForm from './RolePermissionsForm.jsx';
+import Select from '../../components/form/Select.jsx';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import { useAuth } from '../../store/AuthContext.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
@@ -10,6 +13,7 @@ import ServiceShell from '../../components/services/ServiceShell.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import { cn } from '../../lib/cn.js';
+import { capitalise } from '../../lib/format.js';
 import { PERMISSION_MODULES, ACTION_LABELS, roleDefaultGranted } from '../../lib/permissions.js';
 import FilterDrawer, { countFilters } from '../../components/ui/FilterDrawer.jsx';
 
@@ -17,7 +21,7 @@ const ROLES = ['admin', 'manager', 'sales', 'operations', 'accounts'];
 
 const EMPTY_FILTERS = { role: '' };
 const FILTER_FIELDS = [
-  { key: 'role', label: 'Role', type: 'select', options: ROLES.map((r) => ({ value: r, label: r[0].toUpperCase() + r.slice(1) })) },
+  { key: 'role', label: 'Role', type: 'select', options: ROLES.map((r) => ({ value: r, label: capitalise(r) })) },
 ];
 const ROLE_BADGE = {
   admin: 'bg-purple-50 text-purple-700', manager: 'bg-blue-50 text-blue-700',
@@ -34,13 +38,35 @@ function UserForm({ existing, onSaved }) {
   const [overrides, setOverrides] = useState(() => ({ ...(existing?.permissionOverrides || {}) }));
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target?.value ?? e }));
 
+  // This company's own idea of what each role may do. Falls back to the built-in lists while
+  // it loads, so the boxes are never blank.
+  const { data: policy } = useQuery({
+    queryKey: ['role-permissions'],
+    queryFn: rolePermissionsApi.get,
+    staleTime: 60_000,
+  });
+  const saved = policy?.roles?.find((r) => r.role === f.role);
+  const roleGrants = (key) =>
+    (saved ? saved.permissions.includes(key) : roleDefaultGranted(f.role, key));
+
+  // Picking a role shows that role's permissions straight away. Deviations recorded against
+  // the PREVIOUS role are dropped: "edit hotels, unlike other sales staff" says nothing once
+  // the person is operations, and leaving it behind silently grants or blocks against a list
+  // nobody looked at.
+  const pickRole = (e) => {
+    const role = e.target?.value ?? e;
+    setF((s) => ({ ...s, role }));
+    setOverrides({});
+  };
+
   const effective = (key) =>
-    overrides[key] !== undefined ? overrides[key] : roleDefaultGranted(f.role, key);
+    (overrides[key] !== undefined ? overrides[key] : roleGrants(key));
   const togglePerm = (key) => setOverrides((o) => {
     const next = { ...o };
-    const cur = next[key] !== undefined ? next[key] : roleDefaultGranted(f.role, key);
+    const cur = next[key] !== undefined ? next[key] : roleGrants(key);
     const val = !cur;
-    if (val === roleDefaultGranted(f.role, key)) delete next[key];
+    // Back in step with the role: stop recording it, so the person follows the role from here.
+    if (val === roleGrants(key)) delete next[key];
     else next[key] = val;
     return next;
   });
@@ -70,7 +96,7 @@ function UserForm({ existing, onSaved }) {
         <div><label className="label">Phone</label><input className="input" value={f.phone} onChange={set('phone')} /></div>
       </div>
       <div><label className="label">Email</label><input type="email" className="input" value={f.email} onChange={set('email')} disabled={isEdit} /></div>
-      <div><label className="label">Role</label><select className="input" value={f.role} onChange={set('role')}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></div>
+      <div><label className="label">Role</label><Select className="input" value={f.role} onChange={pickRole} aria-label="Role">{ROLES.map((r) => <option key={r} value={r}>{capitalise(r)}</option>)}</Select></div>
       <div><label className="label">{isEdit ? 'Reset Password (optional)' : 'Password'}</label><input type="password" className="input" value={f.password} onChange={set('password')} placeholder={isEdit ? 'Leave blank to keep' : ''} /></div>
 
       <div className="pt-1">
@@ -80,7 +106,7 @@ function UserForm({ existing, onSaved }) {
             <button type="button" onClick={() => setOverrides({})} className="text-xs font-medium text-brand-600 hover:underline">Reset to role defaults</button>
           )}
         </div>
-        <p className="mb-2 text-xs text-slate-400">Unchecked = blocked for this user. Defaults follow the selected role; changes are saved as per-user overrides.</p>
+        <p className="mb-2 text-xs text-slate-400">Unchecked = blocked for this user. Ticked boxes are what this role already allows; anything you change here applies to this person only.</p>
         <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
           {PERMISSION_MODULES.map((m) => (
             <div key={m.key} className="rounded-lg bg-slate-50 px-3 py-2">
@@ -112,6 +138,7 @@ export default function UsersPage() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null); // user | 'new' | null
   const [showFilters, setShowFilters] = useState(false);
+  const [rolesOpen, setRolesOpen] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const debounced = useDebounced(search);
   const qc = useQueryClient();
@@ -178,9 +205,15 @@ export default function UsersPage() {
   return (
     <ServiceShell title="Users & Teams" search={search} onSearch={setSearch} total={data?.meta?.total} onRefresh={refresh}
       onFilterClick={() => setShowFilters(true)} filterCount={countFilters(filters)}
-      actions={can('users.create') && <button onClick={() => setEditing('new')} className="btn-primary"><Plus size={16} /> Add User</button>}>
+      actions={<>
+        {can('users.edit') && <button onClick={() => setRolesOpen(true)} className="btn-secondary"><ShieldCheck size={16} /> Role Permissions</button>}
+        {can('users.create') && <button onClick={() => setEditing('new')} className="btn-primary"><Plus size={16} /> Add User</button>}
+      </>}>
       <DataTable columns={columns} rows={data?.data || []} loading={isLoading} emptyLabel="No users found." />
       <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} fields={FILTER_FIELDS} initial={filters} empty={EMPTY_FILTERS} onApply={setFilters} />
+      <Modal open={rolesOpen} onClose={() => setRolesOpen(false)} title="Role Permissions" width="max-w-2xl">
+        {rolesOpen && <RolePermissionsForm canEdit={can('users.edit')} />}
+      </Modal>
       <Modal open={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add User' : 'Edit User'} width="max-w-2xl">
         {editing && <UserForm existing={editing === 'new' ? null : editing} onSaved={() => { setEditing(null); refresh(); }} />}
       </Modal>

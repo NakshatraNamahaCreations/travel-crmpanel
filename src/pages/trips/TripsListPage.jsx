@@ -369,7 +369,7 @@ export default function TripsListPage() {
                         )}
                       </div>
                       <div className="shrink-0 text-right text-[11.5px] leading-relaxed">
-                        <p className="text-gray-500">#{tripNo(q.queryNumber)}{q.source?.name ? ` • ${q.source.name}` : ''}</p>
+                        <p className="text-gray-500">#{tripNo(q.queryNumber)}{q.referenceId ? ` • ${q.referenceId}` : ''}{q.source?.name ? ` • ${q.source.name}` : ''}</p>
                         <p className="mt-0.5 font-semibold text-gray-800">{TABS.find((t) => t.value === q.status)?.label || q.status}</p>
                         <p className="text-gray-600">{q.owner?.name || ''}</p>
                         <p className="text-[10.5px] text-sky-600">{formatDistanceToNow(new Date(q.createdAt), { addSuffix: true })}</p>
@@ -430,6 +430,11 @@ export default function TripsListPage() {
                         <Link to={`/trips/${q._id}`} className="font-semibold text-brand-600 hover:underline">
                           {tripNo(q.queryNumber)}
                         </Link>
+                        {/* The agency's own reference for this trip — what staff quote on the
+                            phone. Omitted on trips created before references existed. */}
+                        {q.referenceId && (
+                          <div className="mt-0.5 text-xs text-gray-400">{q.referenceId}</div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium text-gray-900">
@@ -588,6 +593,10 @@ function AddFollowUpModal({ query, onClose, onSaved }) {
 // "Edit Tags" modal — select existing tags (fetched dynamically) or create new
 // ones on the fly; saves the tag ids onto the query.
 function EditTagsModal({ query, onClose, onSaved }) {
+  // Only an admin may mint a new tag; the API enforces it. Everyone else picks from the list,
+  // so the create button is not offered rather than offered and refused.
+  const { hasRole } = useAuth();
+  const canAddTag = hasRole('admin');
   const [selected, setSelected] = useState(query.tags || []); // [{_id, name}]
   const [term, setTerm] = useState('');
   const debounced = useDebounced(term, 300);
@@ -626,7 +635,9 @@ function EditTagsModal({ query, onClose, onSaved }) {
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
         </div>
 
-        <label className="mb-1.5 block text-[13px] font-semibold text-slate-700">Select existing or create new tags</label>
+        <label className="mb-1.5 block text-[13px] font-semibold text-slate-700">
+          {canAddTag ? 'Select existing or create new tags' : 'Select tags'}
+        </label>
         <div className="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2">
           <Search size={14} className="text-slate-400" />
           <input
@@ -651,7 +662,7 @@ function EditTagsModal({ query, onClose, onSaved }) {
               {t.name}
             </label>
           ))}
-          {term.trim() && !exactMatch && (
+          {canAddTag && term.trim() && !exactMatch && (
             <button
               onClick={() => createMut.mutate()}
               disabled={createMut.isPending}
@@ -661,7 +672,11 @@ function EditTagsModal({ query, onClose, onSaved }) {
             </button>
           )}
           {!list.length && !term.trim() && (
-            <p className="py-2 text-sm text-slate-400">{searchQ.isLoading ? 'Loading…' : 'No tags yet — type a name to create one.'}</p>
+            <p className="py-2 text-sm text-slate-400">
+              {searchQ.isLoading
+                ? 'Loading…'
+                : canAddTag ? 'No tags yet — type a name to create one.' : 'No tags yet. An admin can add them.'}
+            </p>
           )}
         </div>
 

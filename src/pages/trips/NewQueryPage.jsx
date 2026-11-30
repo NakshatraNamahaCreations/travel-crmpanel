@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import AsyncSelect from '../../components/form/AsyncSelect.jsx';
 import CreatableSelect from '../../components/form/CreatableSelect.jsx';
 import FormSection from '../../components/form/FormSection.jsx';
+import Select from '../../components/form/Select.jsx';
 import { useAuth } from '../../store/AuthContext.jsx';
 import { queriesApi } from '../../api/queries.js';
 import { tripNo } from '../../lib/format.js';
@@ -52,7 +53,11 @@ export default function NewQueryPage() {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEdit = !!id;
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
+  // Only an admin may mint a new tag — the API enforces it, and showing the "Add …" row to
+  // everyone else would just offer a button that answers 403. Selecting existing tags is
+  // open to every role.
+  const canAddTag = hasRole('admin');
   const [saving, setSaving] = useState(false);
   const emailRef = useRef(null);
   const [showEmail, setShowEmail] = useState(false);
@@ -75,6 +80,17 @@ export default function NewQueryPage() {
   // quote — the booking, instalments and hotel lines all follow it.
   const locked = isEdit && ['converted', 'on_trip', 'past'].includes(existing?.status);
 
+  // The company's next trip reference ("NA001"), shown in the box before saving so the agent
+  // sees the number rather than an empty field. Only asked for on a new trip: an existing one
+  // already carries its own. The server decides it — see utils/referenceId.js.
+  const { data: suggestedRef } = useQuery({
+    queryKey: ['next-reference'],
+    queryFn: queriesApi.nextReference,
+    enabled: !isEdit,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+
   const [form, setForm] = useState({
     source: null,
     referenceId: '',
@@ -94,6 +110,14 @@ export default function NewQueryPage() {
     nationality: '',
     comments: '',
   });
+
+  // Drop the suggested reference into the box once it arrives. Guarded on the field still
+  // being empty so it cannot overwrite something the agent typed while the request was in
+  // flight, and skipped in edit mode where the trip already has its own.
+  useEffect(() => {
+    if (isEdit || !suggestedRef) return;
+    setForm((f) => (f.referenceId ? f : { ...f, referenceId: suggestedRef }));
+  }, [isEdit, suggestedRef]);
 
   // Prefill in edit mode
   useEffect(() => {
@@ -234,8 +258,15 @@ export default function NewQueryPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="label">Reference ID <span className="label-optional">(optional)</span></label>
-                <input className="input" placeholder="1231231" value={form.referenceId} onChange={setEvt('referenceId')} />
-                <p className="mt-1 text-xs text-slate-400">A custom id for your reference regarding the query</p>
+                <input
+                  className="input"
+                  placeholder={suggestedRef || 'Generated automatically'}
+                  value={form.referenceId}
+                  onChange={setEvt('referenceId')}
+                />
+                <p className="mt-1 text-xs text-slate-400">
+                  Next in your company&rsquo;s series. Change it to use your own instead.
+                </p>
               </div>
               <div>
                 <label className="label">Sales Person</label>
@@ -249,8 +280,8 @@ export default function NewQueryPage() {
                 value={form.tags}
                 onChange={set('tags')}
                 isMulti
-                creatable
-                onCreate={(name) => tagsApi.create({ name })}
+                creatable={canAddTag}
+                onCreate={canAddTag ? (name) => tagsApi.create({ name }) : undefined}
               />
             </div>
           </FormSection>
@@ -301,7 +332,7 @@ export default function NewQueryPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   {form.children.map((c, i) => (
                     <div key={i} className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white pl-1 pr-1.5 shadow-sm">
-                      <select
+                      <Select
                         className="rounded-lg bg-transparent py-2 pl-2 pr-1 text-sm outline-none disabled:text-slate-500"
                         value={c.age}
                         disabled={locked}
@@ -310,7 +341,7 @@ export default function NewQueryPage() {
                         {Array.from({ length: 12 }, (_, n) => n + 1).map((y) => (
                           <option key={y} value={y}>{y}y</option>
                         ))}
-                      </select>
+                      </Select>
                       <button type="button" onClick={() => removeChild(i)} disabled={locked} className="text-slate-400 hover:text-red-500 disabled:invisible">
                         <Trash2 size={13} />
                       </button>
@@ -347,7 +378,7 @@ export default function NewQueryPage() {
                     all 10 digits stay visible; the icon buttons drop below. */}
                 {form.phones.map((p, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2">
-                    <select
+                    <Select
                       className="input w-24 shrink-0 sm:w-28"
                       value={p.countryCode}
                       onChange={(e) => setPhone(i, { countryCode: e.target.value })}
@@ -355,7 +386,7 @@ export default function NewQueryPage() {
                       {COUNTRY_CODES.map((c) => (
                         <option key={c.code} value={c.code}>{c.label}</option>
                       ))}
-                    </select>
+                    </Select>
                     <input
                       className="input min-w-[180px] flex-1"
                       placeholder="e.g. 9779212232"

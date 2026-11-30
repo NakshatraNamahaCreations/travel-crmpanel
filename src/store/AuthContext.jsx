@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { authApi } from '../api/auth.js';
-import { TOKEN_KEY } from '../api/client.js';
+import { getToken, setToken, clearToken } from '../api/client.js';
 import { resolveModules } from '../config/modules.js';
 
 const AuthContext = createContext(null);
@@ -11,7 +11,8 @@ export function AuthProvider({ children }) {
 
   // On boot, if we have a token, fetch the current user.
   useEffect(() => {
-    const token = localStorage.getItem(TOKEN_KEY);
+    // Whichever session this tab's area owns — the owner panel's or the tenant app's.
+    const token = getToken();
     if (!token) {
       setLoading(false);
       return;
@@ -19,13 +20,13 @@ export function AuthProvider({ children }) {
     authApi
       .me()
       .then(setUser)
-      .catch(() => localStorage.removeItem(TOKEN_KEY))
+      .catch(() => clearToken())
       .finally(() => setLoading(false));
   }, []);
 
   const login = useCallback(async (credentials) => {
     const { user: u, token } = await authApi.login(credentials);
-    localStorage.setItem(TOKEN_KEY, token);
+    setToken(token, u?.role);
     setUser(u);
     return u;
   }, []);
@@ -36,7 +37,7 @@ export function AuthProvider({ children }) {
     } catch {
       /* ignore */
     }
-    localStorage.removeItem(TOKEN_KEY);
+    clearToken();
     setUser(null);
   }, []);
 

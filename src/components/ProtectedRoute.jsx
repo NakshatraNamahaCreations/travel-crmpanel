@@ -1,8 +1,9 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../store/AuthContext.jsx';
+import { loginPathFor, isOwnerArea } from '../api/client.js';
 
 export default function ProtectedRoute({ children, roles, redirectOwner = false }) {
-  const { isAuthenticated, loading, hasRole, user } = useAuth();
+  const { isAuthenticated, loading, hasRole, user, logout } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -13,8 +14,10 @@ export default function ProtectedRoute({ children, roles, redirectOwner = false 
     );
   }
 
+  // Back to the sign-in page for the area being entered, so an owner URL asks for the owner
+  // login rather than the tenant one.
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    return <Navigate to={loginPathFor(location.pathname)} state={{ from: location }} replace />;
   }
 
   // The platform owner never uses the tenant app — send them to their panel.
@@ -22,11 +25,36 @@ export default function ProtectedRoute({ children, roles, redirectOwner = false 
     return <Navigate to="/owner/companies" replace />;
   }
 
+  // Reaching this with the wrong account used to be a dead end: a bare line of text, no way
+  // back and no clue which of the two logins the tab was holding. It now names the account and
+  // offers both ways out — the home this account does have, and signing in as another.
   if (roles && !hasRole(...roles)) {
+    const ownerArea = isOwnerArea(location.pathname);
+    const home = user?.role === 'owner' ? '/owner/companies' : '/';
     return (
-      <div className="flex h-[60vh] flex-col items-center justify-center text-center">
+      <div className="flex h-[60vh] flex-col items-center justify-center px-6 text-center">
         <p className="text-lg font-semibold text-gray-800">Access denied</p>
-        <p className="text-sm text-gray-500">You don’t have permission to view this page.</p>
+        <p className="mt-1 max-w-md text-sm text-gray-500">
+          {user?.email
+            ? <>You are signed in as <b className="text-gray-700">{user.email}</b>, which cannot open this page.</>
+            : <>This account cannot open this page.</>}
+          {ownerArea && user?.role !== 'owner'
+            ? ' The owner panel needs the platform owner account.'
+            : ''}
+        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <Link to={home} className="btn-secondary text-sm">Back to my home</Link>
+          <button
+            type="button"
+            className="btn-primary text-sm"
+            onClick={async () => {
+              await logout();
+              window.location.assign(loginPathFor(location.pathname));
+            }}
+          >
+            Sign in as someone else
+          </button>
+        </div>
       </div>
     );
   }

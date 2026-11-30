@@ -8,6 +8,7 @@ import { orgProfileApi } from '../../api/orgProfile.js';
 import { destinationsApi } from '../../api/masterData.js';
 import { useAuth } from '../../store/AuthContext.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
+import OrgProfileSections from '../../components/settings/OrgProfileSections.jsx';
 import { cn } from '../../lib/cn.js';
 
 /* Quotation Template — what the quotation PDF looks like for this company.
@@ -34,6 +35,11 @@ const fileToDataUrl = (file, maxW = 1800) =>
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read image')); };
     img.src = url;
   });
+
+// Mirrors the caps the API enforces (orgProfile.routes.js), so the form stops adding
+// before a save would be refused.
+const MAX_REVIEW_IMAGES = 8;
+const MAX_REVIEW_LINKS = 6;
 
 const uid = () => 'tmp-' + Math.random().toString(36).slice(2, 10);
 
@@ -96,46 +102,6 @@ function ImagePicker({ value, onChange, label, aspect = 'h-28' }) {
   );
 }
 
-/** A short editable list — phone numbers, email addresses. Always keeps one empty row so
- *  adding the next value needs no button press; blank rows are dropped on save. */
-function ListField({ label, hint, values, placeholder, type = 'text', disabled, onChange }) {
-  const rows = values.length ? values : [''];
-  const setAt = (i, v) => {
-    const next = rows.map((x, k) => (k === i ? v : x));
-    // Grow by one as soon as the last row is used, so a second number is one click away.
-    if (i === rows.length - 1 && v.trim() && rows.length < 6) next.push('');
-    onChange(next);
-  };
-  return (
-    <div>
-      <span className="label">{label}</span>
-      <div className="space-y-1.5">
-        {rows.map((v, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <input
-              className="input min-w-0 flex-1"
-              type={type}
-              value={v}
-              placeholder={placeholder}
-              disabled={disabled}
-              onChange={(e) => setAt(i, e.target.value)}
-            />
-            {!disabled && rows.length > 1 && (
-              <button
-                type="button"
-                className="shrink-0 rounded p-1 text-slate-400 hover:text-red-600"
-                aria-label={`Remove ${label.toLowerCase()}`}
-                onClick={() => onChange(rows.filter((_, k) => k !== i))}
-              ><Trash2 size={14} /></button>
-            )}
-          </div>
-        ))}
-      </div>
-      {hint && <span className="mt-1 block text-[11.5px] text-slate-500">{hint}</span>}
-    </div>
-  );
-}
-
 function ColorField({ role, value, fallback, onChange }) {
   const shown = value || fallback;
   return (
@@ -188,25 +154,22 @@ export default function QuotationTemplatePage() {
     if (!profileQuery.data) return;
     const p = profileQuery.data;
     const q = p.quotation || {};
-    const addr = (p.contactAddresses || []).find((a) => a.primary) || (p.contactAddresses || [])[0] || {};
     const seeded = {
-      // The letterhead and footer of every page come from these, so they are editable here
-      // rather than only on the Organization Profile page — an agent fixing the phone number
-      // printed on a quotation should not have to know which of two screens owns it.
-      logo: p.images?.logo || null,
-      brandName: p.brandName || p.officialName || '',
-      website: p.website || '',
-      phones: (p.supportPhones || []).length ? [...p.supportPhones] : [''],
-      emails: (p.emails || []).length ? [...p.emails] : [''],
-      address: addr.address || '',
-      addressId: addr._id || null,
+      // The company details that print in the letterhead and footer are NOT held in this
+      // draft. They are edited by the shared Organization Profile cards above, which save
+      // themselves — one field, one place. Keeping a second copy here is what put the same
+      // phone number in two boxes on one screen, each with a different Save button.
       template: q.template || 'classic',
       tagline: q.tagline || '',
       watermark: q.watermark || '',
       watermarkOff: !!q.watermarkOff,
       whyUs: (q.whyUs || []).map((w) => ({ ...w, _key: w._id || uid() })),
+      whyUsHeadline: q.whyUsHeadline || '',
+      reviewImages: [...(q.reviewImages || [])],
+      reviewLinks: (q.reviewLinks || []).map((r) => ({ ...r, _key: r._id || uid() })),
+      accreditations: (q.accreditations || []).map((a) => ({ ...a, _key: a._id || uid() })),
       colors: { ...(q.colors || {}) },
-      banners: (q.banners || []).map((b) => ({ ...b, _key: b._id || uid() })),
+      banners: (q.banners || []).map((b) => ({ ...b, template: b.template || '', _key: b._id || uid() })),
       defaultBanner: q.defaultBanner || null,
       terms: (q.terms || []).map((s) => ({ ...s, _key: s._id || uid(), items: s.items || [] })),
       bookingTerms: q.bookingTerms || '',
@@ -231,6 +194,8 @@ export default function QuotationTemplatePage() {
   const [newBanner, addBanner, bannerRef] = useRevealOnAdd();
   const [newTerm, addTerm, termRef] = useRevealOnAdd();
   const [newWhy, addWhy, whyRef] = useRevealOnAdd();
+  const [newAccred, addAccred, accredRef] = useRevealOnAdd();
+  const [newLink, addLink, linkRef] = useRevealOnAdd();
 
   if (profileQuery.isLoading || !draft) {
     return (
@@ -269,35 +234,27 @@ export default function QuotationTemplatePage() {
 
   const save = () => {
     for (const b of draft.banners) {
-      if (!String(b.label || '').trim()) return toast.error('Every banner needs a name');
-      if (!b.image) return toast.error(`"${b.label}" has no image yet`);
+      if (!String(b.label || '').trim()) return toast.error('Every destination needs a name');
+      // A row may set a cover, a layout, or both. One that sets neither does nothing at all,
+      // which is worth saying out loud rather than saving as a rule that never fires.
+      if (!b.image && !b.template) return toast.error(`"${b.label}" sets neither a cover nor a layout`);
     }
     for (const s of draft.terms) {
       if (!String(s.heading || '').trim()) return toast.error('Every terms section needs a heading');
     }
-    const phones = draft.phones.map((x) => x.trim()).filter(Boolean);
-    const emails = draft.emails.map((x) => x.trim()).filter(Boolean);
-    // Keep the rest of the primary address intact (label, gstin): this page edits the street
-    // address only, and the Organization Profile page owns the other fields.
-    const existing = profileQuery.data?.contactAddresses || [];
-    const idx = Math.max(0, existing.findIndex((a) => (draft.addressId ? String(a._id) === String(draft.addressId) : a.primary)));
-    const contactAddresses = existing.length
-      ? existing.map((a, i) => (i === idx ? { ...a, address: draft.address, phone: phones[0] || a.phone, email: emails[0] || a.email } : a))
-      : [{ label: 'Address', address: draft.address, phone: phones[0] || '', email: emails[0] || '', primary: true }];
-
+    // Only the template block. The company cards above write their own part of the profile,
+    // so sending it again from here would overwrite whatever they just saved.
     saveMut.mutate({
-      images: { ...(profileQuery.data?.images || {}), logo: draft.logo },
-      brandName: draft.brandName,
-      website: draft.website,
-      supportPhones: phones,
-      emails,
-      contactAddresses,
       quotation: {
         template: draft.template,
         tagline: draft.tagline,
         watermark: draft.watermark,
         watermarkOff: draft.watermarkOff,
         whyUs: draft.whyUs.map(({ _key, ...w }) => w),
+        whyUsHeadline: draft.whyUsHeadline,
+        reviewImages: draft.reviewImages,
+        reviewLinks: draft.reviewLinks.map(({ _key, ...r }) => r),
+        accreditations: draft.accreditations.map(({ _key, ...a }, i) => ({ ...a, order: i })),
         colors: draft.colors,
         banners: draft.banners.map(({ _key, ...b }, i) => ({ ...b, order: i })),
         defaultBanner: draft.defaultBanner,
@@ -351,77 +308,29 @@ export default function QuotationTemplatePage() {
       )}
 
       {/* ── 1. Company details ─────────────────────────────────────────── */}
-      <div className="card">
-        <div className="mb-3">
-          <h2 className="text-[15px] font-semibold text-slate-900">1. Company details</h2>
-          <p className="text-[12px] text-slate-500">
-            Printed in the letterhead at the top and the strip at the bottom of every page, and on the
-            closing contact page. Shared with the Organization Profile page — editing either updates both.
-          </p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-[220px_1fr]">
-          <div>
-            <span className="label">Logo</span>
-            <ImagePicker value={draft.logo} label="Logo" aspect="h-24" onChange={(v) => canEdit && set({ logo: v })} />
-          </div>
-
-          <div className="min-w-0 space-y-2.5">
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <label className="block">
-                <span className="label">Company name</span>
-                <input className="input" value={draft.brandName} placeholder="Irshad Travels"
-                  disabled={!canEdit} onChange={(e) => set({ brandName: e.target.value })} />
-              </label>
-              <label className="block">
-                <span className="label">Website</span>
-                <input className="input" value={draft.website} placeholder="https://www.example.com"
-                  disabled={!canEdit} onChange={(e) => set({ website: e.target.value })} />
-              </label>
-            </div>
-
-            <ListField
-              label="Phone numbers"
-              hint="The first one is printed on the cover and in the footer."
-              values={draft.phones}
-              placeholder="+91 44 4567 8900"
-              disabled={!canEdit}
-              onChange={(phones) => set({ phones })}
-            />
-            <ListField
-              label="Email addresses"
-              hint="The first one is printed on the cover and in the footer."
-              values={draft.emails}
-              placeholder="sales@example.com"
-              type="email"
-              disabled={!canEdit}
-              onChange={(emails) => set({ emails })}
-            />
-
-            <label className="block">
-              <span className="label">Address</span>
-              <textarea
-                className="input min-h-[62px] resize-y"
-                rows={2}
-                value={draft.address}
-                placeholder={'2nd Floor, Gemini Towers, 121 Anna Salai\nChennai - 600006'}
-                disabled={!canEdit}
-                onChange={(e) => set({ address: e.target.value })}
-              />
-              <span className="mt-1 block text-[11.5px] text-slate-500">
-                One line per row. Shown on the closing page as written, and joined with commas in the page footer.
-              </span>
-            </label>
-          </div>
-        </div>
+      {/* The same cards the Organization Profile page shows. They print on this quotation —
+          the letterhead logo and banners, the address on the closing page, the GSTIN and
+          bank block on the invoice that follows — so they are edited here rather than on a
+          second screen. Each card saves itself; "Save changes" below covers the template. */}
+      <div className="mb-2">
+        <h2 className="text-[15px] font-semibold text-slate-900">1. Company details</h2>
+        <p className="text-[12px] text-slate-500">
+          Printed in the letterhead at the top and the strip at the bottom of every page, on the
+          closing contact page, and on the invoice. Shared with the Organization Profile page —
+          editing either updates both. These cards save on their own.
+        </p>
       </div>
+      <OrgProfileSections canEdit={canEdit} />
+
+      <div className="mt-6 border-t border-slate-200 pt-1" />
 
       {/* ── 2. Layout ──────────────────────────────────────────────────── */}
       <div className="card mt-5">
         <div className="mb-3">
-          <h2 className="text-[15px] font-semibold text-slate-900">2. Layout</h2>
+          <h2 className="text-[15px] font-semibold text-slate-900">2. Default layout</h2>
           <p className="text-[12px] text-slate-500">
-            The shape of the document. Changing this changes every quotation you send from now on.
+            The shape of the document. Used for every quotation whose destination does not choose its own
+            layout in section 3 below.
           </p>
         </div>
 
@@ -462,7 +371,7 @@ export default function QuotationTemplatePage() {
               <input
                 className="input"
                 value={draft.watermark}
-                placeholder={draft.brandName || 'Your company name'}
+                placeholder={profileQuery.data?.brandName || 'Your company name'}
                 disabled={!canEdit || draft.watermarkOff}
                 onChange={(e) => set({ watermark: e.target.value })}
               />
@@ -487,23 +396,24 @@ export default function QuotationTemplatePage() {
       <div className="card mt-5">
         <div className="mb-3 flex flex-wrap items-start gap-3">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold text-slate-900">3. Cover banner per destination</h2>
+            <h2 className="text-[15px] font-semibold text-slate-900">3. Per destination</h2>
             <p className="text-[12px] text-slate-500">
-              A Kashmir quote should not go out under an Andaman cover. The banner is matched against the
-              trip&rsquo;s destination, then its hotel cities, then the package name.
+              The cover photograph and the layout each destination&rsquo;s quotations use. A Kashmir quote
+              should not go out under an Andaman cover, and a beach package need not look like a corporate
+              tour. Matched against the trip&rsquo;s destination, then its hotel cities, then the package name.
             </p>
           </div>
           {canEdit && (
             <button
               className="btn-secondary ml-auto"
-              onClick={() => set({ banners: [...draft.banners, { _key: addBanner(uid()), label: '', match: '', image: null, order: draft.banners.length }] })}
-            ><Plus size={14} /> Add banner</button>
+              onClick={() => set({ banners: [...draft.banners, { _key: addBanner(uid()), label: '', match: '', image: null, template: '', order: draft.banners.length }] })}
+            ><Plus size={14} /> Add destination</button>
           )}
         </div>
 
         {!draft.banners.length && (
           <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-[13px] text-slate-500">
-            No banners yet. Add one per destination you sell — the quotation keeps using its current cover until you do.
+            Nothing set up yet. Add one per destination you sell — until then every quotation uses the default cover and the layout chosen above.
           </p>
         )}
 
@@ -562,6 +472,24 @@ export default function QuotationTemplatePage() {
                 </label>
 
                 <label className="block">
+                  <span className="label">Layout <span className="label-optional">optional</span></span>
+                  <select
+                    className="input"
+                    value={b.template || ''}
+                    disabled={!canEdit}
+                    onChange={(e) => setBanner(b._key, { template: e.target.value })}
+                  >
+                    <option value="">Use the layout chosen above</option>
+                    {(defaults?.templates || []).map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+                  </select>
+                  <span className="mt-1 block text-[11.5px] text-slate-500">
+                    {b.template
+                      ? `Quotations for this destination are built as "${(defaults?.templates || []).find((t) => t.key === b.template)?.label || b.template}".`
+                      : 'Leave this alone and only the cover changes for this destination.'}
+                  </span>
+                </label>
+
+                <label className="block">
                   <span className="label">Match these words</span>
                   <input
                     className="input font-mono text-[12.5px]"
@@ -581,7 +509,7 @@ export default function QuotationTemplatePage() {
 
         <div className="mt-4 border-t border-slate-100 pt-4">
           <b className="block text-[13px] font-semibold text-slate-900">Default cover</b>
-          <p className="mb-2 text-[12px] text-slate-500">Used when a trip matches none of the banners above.</p>
+          <p className="mb-2 text-[12px] text-slate-500">Used when a trip matches none of the destinations above.</p>
           <div className="max-w-[320px]">
             <ImagePicker value={draft.defaultBanner} label="Default cover" onChange={(v) => set({ defaultBanner: v })} />
           </div>
@@ -751,13 +679,213 @@ export default function QuotationTemplatePage() {
         </label>
       </div>
 
-      {/* ── 5. Why choose us (modern layout only) ──────────────────────── */}
-      {draft.template === 'modern' && (
-        <div className="card mt-5">
-          <div className="mb-3 flex flex-wrap items-start gap-3">
+      {/* ── Accreditations — the cover's "Trusted & Recognised" band ─────── */}
+      <div className="card mt-5">
+        <div className="mb-3 flex flex-wrap items-start gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-slate-900">Accreditations &amp; ratings</h2>
+            <p className="text-[12px] text-slate-500">
+              The &ldquo;Trusted &amp; Recognised&rdquo; band on the cover — memberships, review scores, awards.
+            </p>
+          </div>
+          {canEdit && draft.accreditations.length < 6 && (
+            <button
+              className="btn-secondary ml-auto"
+              onClick={() => set({
+                accreditations: [...draft.accreditations, { _key: addAccred(uid()), label: '', sublabel: '', rating: '', image: null }],
+              })}
+            ><Plus size={14} /> Add</button>
+          )}
+        </div>
+
+        {!draft.accreditations.length && (
+          <p className="rounded-lg bg-slate-50 px-4 py-5 text-center text-[13px] text-slate-500">
+            Nothing added, so the cover leaves this band out entirely.
+            <span className="mt-1 block text-[12px] text-slate-400">
+              Only add memberships and ratings you actually hold — they are printed as a claim to the guest.
+            </span>
+          </p>
+        )}
+
+        <div className="space-y-3">
+          {draft.accreditations.map((a) => {
+            const patch = (f) => set({ accreditations: draft.accreditations.map((x) => (x._key === a._key ? { ...x, ...f } : x)) });
+            return (
+              <div
+                key={a._key}
+                ref={a._key === newAccred ? accredRef : undefined}
+                className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-start"
+              >
+                <div className="w-full shrink-0 sm:w-[132px]">
+                  <ImagePicker value={a.image || ''} onChange={(v) => patch({ image: v })} label={a.label || 'Logo'} aspect="h-20" />
+                </div>
+                <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="label">Mark</span>
+                    <input
+                      className="input" value={a.label || ''} placeholder="TAAI" disabled={!canEdit}
+                      onChange={(e) => patch({ label: e.target.value })}
+                    />
+                    <span className="mt-1 block text-[11.5px] text-slate-500">Shown when no logo is uploaded.</span>
+                  </label>
+                  <label className="block">
+                    <span className="label">Rating <span className="font-normal text-slate-400">— optional</span></span>
+                    <input
+                      className="input" value={a.rating || ''} placeholder="5.0" disabled={!canEdit}
+                      onChange={(e) => patch({ rating: e.target.value })}
+                    />
+                    <span className="mt-1 block text-[11.5px] text-slate-500">Prints as &ldquo;5.0 ★&rdquo;. Leave blank for a membership.</span>
+                  </label>
+                  <label className="block sm:col-span-2">
+                    <span className="label">Caption</span>
+                    <input
+                      className="input" value={a.sublabel || ''} placeholder="Travel Agents Association of India" disabled={!canEdit}
+                      onChange={(e) => patch({ sublabel: e.target.value })}
+                    />
+                  </label>
+                </div>
+                {canEdit && (
+                  <button
+                    className="shrink-0 self-start rounded p-1 text-slate-400 hover:text-red-600"
+                    aria-label="Remove accreditation"
+                    onClick={() => set({ accreditations: draft.accreditations.filter((x) => x._key !== a._key) })}
+                  ><Trash2 size={14} /></button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── 6. Why choose us ───────────────────────────────────────────────
+          Two layouts use this block differently, so both halves are always shown and each
+          says where it appears. It used to be hidden unless the modern layout was selected,
+          which left an agency on the classic one no way to fill its WHY US page at all — that
+          page then printed "No review images configured" to the guest. */}
+      <div className="card mt-5">
+        <div className="mb-3">
+          <h2 className="text-[15px] font-semibold text-slate-900">6. Why choose us</h2>
+          <p className="text-[12px] text-slate-500">
+            The WHY US page near the end of the quotation. Leave it all empty and the page is
+            left out rather than sent blank.
+          </p>
+        </div>
+
+        {/* Headline + review posters — the classic layout's WHY US page */}
+        <div className="space-y-3 rounded-xl border border-slate-200 p-3.5">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3 className="text-[13.5px] font-semibold text-slate-800">Guest reviews</h3>
+            <span className="text-[11.5px] text-slate-500">Shown on the WHY US page of the classic layout.</span>
+          </div>
+
+          <label className="block">
+            <span className="label">Headline</span>
+            <input
+              className="input"
+              value={draft.whyUsHeadline}
+              placeholder="We believe in quality tours and warm hospitality."
+              disabled={!canEdit}
+              onChange={(e) => set({ whyUsHeadline: e.target.value })}
+            />
+            <span className="mt-1 block text-[11.5px] text-slate-500">
+              One line in a handwritten face, above the posters.
+            </span>
+          </label>
+
+          <div>
+            <span className="label">Review posters</span>
+            <p className="mb-2 text-[11.5px] text-slate-500">
+              The first four fill a 2&times;2 grid on the WHY US page; any after that sit in a row
+              on the page following it. Keep those first four the same shape so the grid lines
+              up. Up to {MAX_REVIEW_IMAGES}.
+            </p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {draft.reviewImages.map((img, i) => (
+                <div key={i} className="space-y-1">
+                  <ImagePicker
+                    value={img}
+                    label={`Review ${i + 1}`}
+                    aspect="h-32"
+                    onChange={(v) => canEdit && set({
+                      reviewImages: v
+                        ? draft.reviewImages.map((x, k) => (k === i ? v : x))
+                        : draft.reviewImages.filter((_, k) => k !== i),
+                    })}
+                  />
+                  <p className="text-center text-[11px] text-slate-400">
+                    {i < 4 ? `Grid ${i + 1} of 4` : 'Following page'}
+                  </p>
+                </div>
+              ))}
+              {canEdit && draft.reviewImages.length < MAX_REVIEW_IMAGES && (
+                <div className="space-y-1">
+                  <ImagePicker
+                    value={null}
+                    label="Add poster"
+                    aspect="h-32"
+                    onChange={(v) => v && set({ reviewImages: [...draft.reviewImages, v] })}
+                  />
+                  <p className="text-center text-[11px] text-slate-400">&nbsp;</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="label mb-0">Read more reviews</span>
+              {canEdit && draft.reviewLinks.length < MAX_REVIEW_LINKS && (
+                <button
+                  className="btn-ghost ml-auto text-[12.5px] font-medium text-brand-600"
+                  onClick={() => set({ reviewLinks: [...draft.reviewLinks, { _key: addLink(uid()), label: '', url: '' }] })}
+                ><Plus size={13} /> Add link</button>
+              )}
+            </div>
+            <p className="mb-2 text-[11.5px] text-slate-500">
+              Where a guest can go and read them in full. Listed on the page after WHY US.
+            </p>
+            {!draft.reviewLinks.length ? (
+              <p className="rounded-lg bg-slate-50 px-4 py-4 text-center text-[12.5px] text-slate-500">
+                None yet — the &ldquo;Read More Reviews&rdquo; block is left out.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {draft.reviewLinks.map((r) => (
+                  <div key={r._key} ref={r._key === newLink ? linkRef : undefined} className="flex items-start gap-2">
+                    <input
+                      className="input w-[150px] shrink-0"
+                      value={r.label || ''}
+                      placeholder="Google"
+                      disabled={!canEdit}
+                      onChange={(e) => set({ reviewLinks: draft.reviewLinks.map((x) => (x._key === r._key ? { ...x, label: e.target.value } : x)) })}
+                    />
+                    <input
+                      className="input min-w-0 flex-1"
+                      value={r.url || ''}
+                      placeholder="www.example.com/reviews"
+                      disabled={!canEdit}
+                      onChange={(e) => set({ reviewLinks: draft.reviewLinks.map((x) => (x._key === r._key ? { ...x, url: e.target.value } : x)) })}
+                    />
+                    {canEdit && (
+                      <button
+                        className="mt-1.5 shrink-0 rounded p-1 text-slate-400 hover:text-red-600"
+                        aria-label="Remove link"
+                        onClick={() => set({ reviewLinks: draft.reviewLinks.filter((x) => x._key !== r._key) })}
+                      ><Trash2 size={14} /></button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Selling points — the modern layout's closing page */}
+        <div className="mt-4 space-y-3 rounded-xl border border-slate-200 p-3.5">
+          <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0">
-              <h2 className="text-[15px] font-semibold text-slate-900">6. Why choose us</h2>
-              <p className="text-[12px] text-slate-500">Selling points on the closing page, next to your contact details.</p>
+              <h3 className="text-[13.5px] font-semibold text-slate-800">Selling points</h3>
+              <p className="text-[11.5px] text-slate-500">Bullets on the closing page, next to your contact details. Used by the modern layout.</p>
             </div>
             {canEdit && (
               <button
@@ -801,7 +929,7 @@ export default function QuotationTemplatePage() {
             ))}
           </div>
         </div>
-      )}
+      </div>
 
       {/* The page is taller than a viewport, so the Save button follows you down it. */}
       {canEdit && dirty && (

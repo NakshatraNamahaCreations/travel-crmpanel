@@ -92,23 +92,44 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
   const waNum = phone ? `${phone.countryCode || '91'}${phone.number || ''}`.replace(/\D/g, '') : '';
   const num = q?.quoteNumber || q?.query?.queryNumber || '';
 
-  const sendWhatsApp = () => {
+  // Can this actually be delivered from here, or does it have to go through the agent's own
+  // WhatsApp app? Both facts matter: a linked gateway is no use without a number to send to.
+  const canSendDirect = !!waStatus?.enabled && !!waNum;
+
+  // wa.me hands the text to WhatsApp and stops — the agent still has to press send, and a
+  // file cannot ride along at all. So the PDF line is dropped here rather than promising an
+  // attachment that this route can never carry.
+  const openInWhatsApp = () => {
     const base = waNum ? `https://wa.me/${waNum}` : 'https://wa.me/';
-    window.open(`${base}?text=${encodeURIComponent(waText)}`, '_blank');
+    const text = wa.attachPdf
+      ? waText.replace(/\n*📄 A detailed PDF itinerary is attached for your reference\.$/, '')
+      : waText;
+    window.open(`${base}?text=${encodeURIComponent(text)}`, '_blank');
+    if (wa.attachPdf) toast('Opened WhatsApp. The PDF cannot be attached this way — use Send to deliver it.', { icon: '📄' });
   };
 
   const sendWhatsAppApi = async () => {
     if (!waNum) return toast.error('No guest phone on file');
     try {
       setWaApiBusy(true);
-      await quotesApi.shareWhatsApp(quoteId, { phone: waNum, text: waText });
-      toast.success(`Sent to +${waNum}`);
+      const r = await quotesApi.shareWhatsApp(quoteId, {
+        phone: waNum,
+        text: waText,
+        // Without this the server sends text only, and the message's own "PDF is attached"
+        // line is a lie to the guest.
+        attachPdf: wa.attachPdf,
+      });
+      toast.success(r?.pdf ? `Quotation PDF sent to +${waNum}` : `Sent to +${waNum}`);
     } catch (e) {
-      toast.error(e.message || 'Could not send via WhatsApp API');
+      toast.error(e.message || 'Could not send via WhatsApp');
     } finally {
       setWaApiBusy(false);
     }
   };
+
+  // One button, the obvious thing: deliver it. Only when there is no gateway or no number
+  // does it fall back to handing the message to the agent's own WhatsApp.
+  const sendWhatsApp = () => (canSendDirect ? sendWhatsAppApi() : openInWhatsApp());
 
   const downloadPdf = async () => {
     try {
@@ -182,17 +203,24 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
             </div>
             {/* Footer */}
             <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 px-5 py-3">
-              <button onClick={sendWhatsApp} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">
-                <Send size={15} /> Send via WhatsApp
+              <button
+                onClick={sendWhatsApp}
+                disabled={waApiBusy}
+                title={canSendDirect
+                  ? `Send to +${waNum}${wa.attachPdf ? ' with the quotation PDF' : ''}`
+                  : 'Opens WhatsApp with the message ready — you still press send'}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-60"
+              >
+                {waApiBusy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                {canSendDirect ? `Send to +${waNum}` : 'Open in WhatsApp'}
               </button>
-              {waStatus?.enabled && (
+              {canSendDirect && (
                 <button
-                  onClick={sendWhatsAppApi}
-                  disabled={waApiBusy || !waNum}
-                  title={!waNum ? 'No guest phone on file' : 'Send directly, no app needed'}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  onClick={openInWhatsApp}
+                  title="Open WhatsApp with the message ready instead of sending it from here"
+                  className="btn-secondary text-sm"
                 >
-                  {waApiBusy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Send Directly (API)
+                  <MessageCircle size={14} /> Open in WhatsApp
                 </button>
               )}
               <button onClick={() => navigator.clipboard.writeText(waText).then(() => toast.success('Copied'), () => toast.error('Copy failed'))} className="btn-secondary text-sm">

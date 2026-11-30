@@ -3,6 +3,9 @@ import AppLayout from './layouts/AppLayout.jsx';
 import OwnerLayout from './layouts/OwnerLayout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import LandingPage from './pages/LandingPage.jsx';
+import SignupPage from './pages/SignupPage.jsx';
+import { useAuth } from './store/AuthContext.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import EnquiryFormPage from './pages/public/EnquiryFormPage.jsx';
 import OverviewPage from './pages/owner/OverviewPage.jsx';
@@ -78,10 +81,37 @@ import ActivityCalculatePricePage from './pages/services/ActivityCalculatePriceP
 import ImportPage from './pages/services/ImportPage.jsx';
 import DestinationsPage from './pages/services/DestinationsPage.jsx';
 
+/**
+ * What sits at "/".
+ *
+ * The CRM used to answer its own front door with a login box, which only helps people who
+ * already have an account. A visitor now gets the landing page; anyone signed in gets the
+ * dashboard exactly as before, so the logo, "Back to dashboard" and every other link to "/"
+ * keep working without being rewritten.
+ */
+function RootRoute() {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) {
+    return <div className="flex h-screen items-center justify-center text-gray-500">Loading…</div>;
+  }
+  if (!isAuthenticated) return <LandingPage />;
+  return (
+    <ProtectedRoute redirectOwner>
+      <AppLayout />
+    </ProtectedRoute>
+  );
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      {/* Self-serve: an agency creating its own company by paying for a plan. */}
+      <Route path="/signup" element={<SignupPage />} />
+      {/* The owner panel signs in on its own path. Sharing /login meant a browser already
+          holding an agent session was bounced straight back into the CRM, so the owner form
+          was unreachable without signing the agent out first. */}
+      <Route path="/owner/login" element={<LoginPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {/* Customer-facing enquiry form. Public by design — the token in the URL names the
@@ -107,6 +137,13 @@ export default function App() {
       {/* Standalone print document (no app chrome) */}
       <Route path="/quotes/:id/quotation" element={<ProtectedRoute><QuotationDocument /></ProtectedRoute>} />
 
+      {/* The front door. A visitor sees what the product is and what it costs; someone
+          already signed in gets their dashboard, at the same address, so every existing link
+          to "/" still lands where it always did. */}
+      <Route path="/" element={<RootRoute />}>
+        <Route index element={<DashboardPage />} />
+      </Route>
+
       <Route
         element={
           <ProtectedRoute redirectOwner>
@@ -114,7 +151,6 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route path="/" element={<DashboardPage />} />
 
         {/* Trips menu — Module 3 */}
         <Route path="/trips" element={<TripsListPage />} />

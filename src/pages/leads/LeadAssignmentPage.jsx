@@ -9,6 +9,7 @@ import { LEAD_CHANNELS, channelMeta, UNASSIGNED_REASONS } from '../../config/lea
 import ChannelBadge from '../../components/leads/ChannelBadge.jsx';
 import { useAuth } from '../../store/AuthContext.jsx';
 import { cn } from '../../lib/cn.js';
+import { capitalise } from '../../lib/format.js';
 
 const initials = (n) => String(n || '?').split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2);
 const AVATAR_COLORS = ['#1c5cab', '#2a78d6', '#1baf7a', '#eb6834', '#e87ba4', '#6250d6', '#0D1B3E'];
@@ -468,7 +469,7 @@ export default function LeadAssignmentPage() {
                 <div className="min-w-0 flex-1">
                   <b className="block truncate text-[13px] font-semibold leading-tight text-slate-900">{r.name}</b>
                   <small className="block truncate text-[11px] text-slate-500">
-                    {r.team?.name ? r.team.name + ' · ' : ''}{r.role}
+                    {r.team?.name ? r.team.name + ' · ' : ''}{capitalise(r.role)}
                   </small>
                 </div>
                 <Toggle
