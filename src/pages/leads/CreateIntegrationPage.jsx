@@ -51,7 +51,7 @@ function GoogleAbout() {
             different from your Landing Page forms or Google Forms.
           </p>
           <p className="mt-1">
-            Please use <Link to="/leads/integrations/api/new" className="font-semibold underline">API Integration</Link> to integrate with your landing pages.
+            For your website or landing pages, use <Link to="/leads/capture" className="font-semibold underline">Lead Capture</Link> instead.
           </p>
         </div>
       </div>
@@ -169,7 +169,6 @@ export default function CreateIntegrationPage() {
           className={`mx-auto rounded-xl border border-slate-200 bg-white px-6 py-7 shadow-soft sm:px-10 ${isMeta ? 'max-w-7xl' : 'max-w-4xl'}`}
         >
           {kind.type === 'google_ads' && <><GoogleAbout /><div className="mt-8 space-y-6">{details}</div></>}
-          {kind.type === 'api' && <div className="space-y-6">{details}</div>}
           {isMeta && (
             <>
               <MetaAppDetails form={form} set={set} />

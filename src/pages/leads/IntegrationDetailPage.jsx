@@ -68,17 +68,6 @@ function Step({ n, title, done, children }) {
   );
 }
 
-function CodeBlock({ code }) {
-  return (
-    <div className="relative">
-      <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3.5 text-[12px] leading-relaxed text-slate-100">{code}</pre>
-      <button type="button" onClick={() => copy(code, 'Code copied')} className="absolute right-2 top-2 rounded-md bg-white/10 px-2 py-1 text-[11px] font-semibold text-white hover:bg-white/20">
-        <Copy className="mr-1 inline h-3 w-3" /> Copy
-      </button>
-    </div>
-  );
-}
-
 function Toggle({ checked, onChange, disabled }) {
   return (
     <button
@@ -487,107 +476,6 @@ function MetaSetup({ it, canEdit }) {
   );
 }
 
-const API_FIELDS = [
-  ['name', 'Guest name', 'required*'],
-  ['phone', 'Mobile number, with or without country code', 'required*'],
-  ['email', 'Email address', 'required*'],
-  ['destination', 'Must match a destination name in the CRM', 'optional'],
-  ['startDate', 'Travel date, YYYY-MM-DD', 'optional'],
-  ['nights', 'Number of nights', 'optional'],
-  ['adults / children', 'Number of travellers', 'optional'],
-  ['city', 'Where the guest lives', 'optional'],
-  ['message', 'Free-text requirement', 'optional'],
-  ['source', 'Name of one of your Trip Sources (else “Website”)', 'optional'],
-  ['utm_source / utm_medium / utm_campaign', 'Campaign tracking', 'optional'],
-  ['leadId', 'Your own id — re-sending the same id never creates a second trip', 'optional'],
-];
-
-function ApiSetup({ it, canEdit }) {
-  const qc = useQueryClient();
-  const confirm = useConfirm();
-  const curl = `curl -X POST "${it.headerEndpointUrl}" \\
-  -H "Content-Type: application/json" \\
-  -H "X-Api-Key: ${it.apiKey}" \\
-  -d '{"name":"Ravi Kumar","phone":"+919876543210","email":"ravi@example.com","destination":"Andaman","startDate":"2027-01-15","nights":4,"adults":2,"message":"Honeymoon trip"}'`;
-  const js = `// On your landing page, after the form is submitted:
-fetch("${it.endpointUrl}", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    name: form.name.value,
-    phone: form.phone.value,
-    email: form.email.value,
-    destination: form.destination.value,
-    message: form.message.value,
-    utm_source: new URLSearchParams(location.search).get("utm_source"),
-    utm_campaign: new URLSearchParams(location.search).get("utm_campaign"),
-  }),
-}).then((r) => r.json()).then((r) => console.log("Trip created", r.data.queryNumber));`;
-
-  const testMut = useMutation({
-    mutationFn: async () => {
-      const sample = {
-        name: 'Test Lead', phone: '+91 9876543210', email: 'test.lead@example.com', destination: 'Andaman',
-        startDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10), nights: 4, adults: 2,
-        message: 'Sent from the CRM integration page to test the API', leadId: `test-${Date.now()}`,
-      };
-      const res = await fetch(it.endpointUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sample) });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body?.message || `HTTP ${res.status}`);
-      return body.data;
-    },
-    onSuccess: (d) => {
-      toast.success(d?.status === 'merged' ? `Merged into trip #${d.queryNumber}` : `Test trip #${d?.queryNumber} created`);
-      qc.invalidateQueries({ queryKey: ['integration', it._id] });
-      qc.invalidateQueries({ queryKey: ['integration-leads', it._id] });
-    },
-    onError: (e) => toast.error(`Test failed: ${e.message}. Is the server reachable at ${new URL(it.endpointUrl).origin}?`),
-  });
-
-  return (
-    <ol className="space-y-5">
-      <Step n={1} title="Your endpoint and API key">
-        <CopyField label="Endpoint (key in the URL — for websites and landing pages)" value={it.endpointUrl} />
-        <CopyField label="API key (send as the X-Api-Key header — for servers and chatbots)" value={it.apiKey} secret hint={`Header-based endpoint: POST ${it.headerEndpointUrl}`} />
-      </Step>
-      <Step n={2} title="Send leads as JSON (or form data)">
-        <div className="overflow-hidden rounded-lg border border-slate-200">
-          <table className="w-full text-[12px]">
-            <tbody className="divide-y divide-slate-100">
-              {API_FIELDS.map(([f, d, r]) => (
-                <tr key={f}>
-                  <td className="whitespace-nowrap px-3 py-1.5 font-mono text-slate-900">{f}</td>
-                  <td className="px-3 py-1.5 text-slate-600">{d}</td>
-                  <td className="px-3 py-1.5 text-right text-slate-400">{r}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="text-[12px] text-slate-500">* A phone number or an email is required. Any other fields you send are shown with the lead and kept in the trip’s comments.</p>
-        <CodeBlock code={curl} />
-        <CodeBlock code={js} />
-        <p className="text-[12px] text-slate-500">
-          Responses: <code>201</code> trip created · <code>200</code> merged into a recent trip from the same guest or already imported · <code>400</code> missing contact details · <code>404</code> wrong key.
-        </p>
-      </Step>
-      <Step n={3} title="Send a test lead">
-        <p>Creates a real trip called “Test Lead” so you can see the result end to end. Delete it afterwards.</p>
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={testMut.isPending || !canEdit || !it.isActive}
-          onClick={async () => {
-            if (await confirm({ title: 'Send a test lead?', message: 'This creates a trip named “Test Lead” in your CRM.', confirmLabel: 'Send test lead', danger: false })) testMut.mutate();
-          }}
-        >
-          {testMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Send test lead
-        </button>
-      </Step>
-    </ol>
-  );
-}
-
 /* ── Settings & Activity tabs ────────────────────────────────────────────── */
 
 function SettingsTab({ it, canEdit }) {
@@ -853,7 +741,7 @@ export default function IntegrationDetailPage() {
           )}
         </div>
 
-        {it.publicBaseIsLocal && it.type !== 'api' && (
+        {it.publicBaseIsLocal && (
           <div className="mb-5 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
@@ -885,7 +773,6 @@ export default function IntegrationDetailPage() {
           <div className="card max-w-4xl">
             {it.type === 'google_ads' && <GoogleSetup it={it} />}
             {it.type === 'meta' && <MetaSetup it={it} canEdit={canEdit} />}
-            {it.type === 'api' && <ApiSetup it={it} canEdit={canEdit} />}
           </div>
         )}
         {activeTab === 'settings' && <SettingsTab it={it} canEdit={canEdit} />}

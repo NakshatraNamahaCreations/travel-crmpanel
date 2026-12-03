@@ -42,7 +42,6 @@ export function PageBar({ title, crumbs, backTo = '/leads/integrations', right }
 
 export default function NewIntegrationPage() {
   const platform = INTEGRATION_KINDS.filter((k) => k.group === 'platform');
-  const custom = INTEGRATION_KINDS.filter((k) => k.group === 'custom');
 
   return (
     <div>
@@ -54,14 +53,6 @@ export default function NewIntegrationPage() {
             <p className="mt-1 text-[13px] text-slate-500">Use the official integrations to bring leads from following Ads platforms.</p>
             <div className="mt-6 grid gap-5 md:grid-cols-2">
               {platform.map((k) => <KindCard key={k.type} kind={k} />)}
-            </div>
-          </section>
-          <hr className="my-8 border-slate-200" />
-          <section>
-            <h2 className="text-h2 text-slate-900">Custom API Integrations</h2>
-            <p className="mt-1 text-[13px] text-slate-500">Use the APIs to integrate with any platform such as Website, Landing Pages, ChatBots etc.</p>
-            <div className="mt-6 grid gap-5">
-              {custom.map((k) => <KindCard key={k.type} kind={k} />)}
             </div>
           </section>
         </div>

@@ -1,5 +1,3 @@
-import { Code2 } from 'lucide-react';
-import { cn } from '../../lib/cn.js';
 
 /** Platform marks for the Integrations pages. Simple SVGs so no image assets are needed. */
 export function GoogleAdsMark({ className = 'h-12 w-12' }) {
@@ -27,14 +25,6 @@ export function MetaMark({ className = 'h-12 w-12' }) {
   );
 }
 
-export function ApiMark({ className = 'h-12 w-12' }) {
-  return (
-    <span className={cn('grid place-items-center rounded-xl bg-slate-900 text-white', className)} aria-hidden="true">
-      <Code2 className="h-1/2 w-1/2" strokeWidth={2.5} />
-    </span>
-  );
-}
-
 export const INTEGRATION_KINDS = [
   {
     type: 'google_ads',
@@ -58,20 +48,9 @@ export const INTEGRATION_KINDS = [
     defaultDescription: "Leads from Meta (Facebook / Instagram) Page's Ads",
     Mark: MetaMark,
   },
-  {
-    type: 'api',
-    slug: 'api',
-    group: 'custom',
-    title: 'API Integration',
-    subtitle: 'Integrate with Landing Page, ChatBots using API and Tokens',
-    newTitle: 'API Integration',
-    defaultName: '',
-    defaultDescription: '',
-    Mark: ApiMark,
-  },
 ];
 
-export const kindFor = (type) => INTEGRATION_KINDS.find((k) => k.type === type) || INTEGRATION_KINDS[2];
+export const kindFor = (type) => INTEGRATION_KINDS.find((k) => k.type === type) || INTEGRATION_KINDS[0];
 export const kindForSlug = (slug) => INTEGRATION_KINDS.find((k) => k.slug === slug) || null;
 
 export default function IntegrationLogo({ type, className }) {
