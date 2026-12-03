@@ -4,6 +4,9 @@ import { X, AlertTriangle, Lock } from 'lucide-react';
 import TopNav from '../components/TopNav.jsx';
 import { useAuth } from '../store/AuthContext.jsx';
 import { moduleForPath, moduleLabel } from '../config/modules.js';
+import { useQuery } from '@tanstack/react-query';
+import { orgProfileApi } from '../api/orgProfile.js';
+import { applyOrgProfile } from '../config/company.js';
 
 // Renewal reminders start this many days before the subscription lapses, and
 // dismissing one only silences it for the snooze window — so the client keeps
@@ -124,7 +127,25 @@ function GatedOutlet() {
   return <Outlet />;
 }
 
+/**
+ * Loads the signed-in company's Organization Profile and puts its name, phones, GSTIN and bank
+ * details into `company`, which share messages, emails and invoices read. Applied during
+ * render so the pages below render with the company's own details, never a placeholder.
+ */
+function useCompanyIdentity() {
+  const { user, isOwner } = useAuth();
+  const { data: org } = useQuery({
+    queryKey: ['org-profile'],
+    queryFn: orgProfileApi.get,
+    enabled: !!user && !isOwner,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  if (org) applyOrgProfile(org);
+}
+
 export default function AppLayout() {
+  useCompanyIdentity();
   return (
     <div className="flex min-h-screen flex-col bg-surface print:block print:min-h-0 print:bg-white">
       {/* App chrome is never printed — only the page content (invoices, quotations…) */}

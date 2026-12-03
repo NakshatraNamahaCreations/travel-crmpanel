@@ -163,7 +163,7 @@ export default function WhatsappTemplatesPage() {
   const canSave = draft?.label?.trim() && draft?.body?.trim();
 
   return (
-    <div>
+    <div className="px-4 py-4 sm:px-6 sm:py-5">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-h1 text-slate-900">WhatsApp Templates</h1>
@@ -248,9 +248,9 @@ export default function WhatsappTemplatesPage() {
                   <input className="input" value={draft.label} onChange={(e) => set({ label: e.target.value })} placeholder="e.g. Quotation Sent" disabled={!canWrite} />
                 </div>
                 <div>
-                  <label className="label">Gallabox template name</label>
+                  <label className="label">Template ID</label>
                   <input className="input font-mono text-[13px]" value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="quotation_sent" disabled={!canWrite} />
-                  <p className="mt-1 text-[11px] text-slate-400">Must match an approved template in your Gallabox dashboard exactly.</p>
+                  <p className="mt-1 text-[11px] text-slate-400">A short internal ID, e.g. <span className="font-mono">quotation_sent</span>. Only if you send through Gallabox must it match the approved template name there.</p>
                 </div>
                 <div>
                   <label className="label">Stage</label>

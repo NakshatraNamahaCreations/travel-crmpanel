@@ -1,30 +1,27 @@
-// Branding + boilerplate for the PDF quotation. Edit these to match the agency.
+// The signed-in company's identity, used by share messages, emails, invoices and payment
+// screens. The values below are neutral placeholders only: as soon as a company signs in,
+// applyOrgProfile() fills them from that company's own Organization Profile (Settings), so
+// every company's messages carry its own name, phones, GSTIN and bank details.
 export const company = {
-  name: 'Irshad Travels',
-  shortName: 'IRT',
-  gstin: '33AABCI4521F1ZQ',
+  name: 'Our Travel Team',
+  shortName: '',
+  gstin: '',
   tagline: 'Quality Tours. Exceptional Service.',
-  address: ['2nd Floor, Gemini Towers,', '121 Anna Salai,', 'Chennai - 600006'],
-  emails: ['info@irshadtravels.com', 'bookings@irshadtravels.com'],
-  phones: ['+91 44 4567 8900', '+91 98400 12121'],
-  website: 'www.irshadtravels.com',
+  address: [],
+  emails: [],
+  phones: [],
+  website: '',
 
   // Share-package (WhatsApp / Email) booking-link settings
   paymentBaseUrl: 'https://u.payu.in/PAYUMN',
   firstInstalmentPercent: 30, // % shown as the "Pay just …" first instalment in share messages
 
-  // Bank accounts shown in the Log Payment modal (debit/credit account picker)
-  bankAccounts: ['IBKL - 8013 (INR)', 'HDFC - 1994 (INR)', 'Cash in Hand (INR)'],
+  // Bank accounts shown in the Log Payment modal (debit/credit account picker) — filled
+  // from the Organization Profile's bank accounts.
+  bankAccounts: ['Cash in Hand (INR)'],
 
-  bank: {
-    holder: 'Irshad Travels (Current Account)',
-    bank: 'HDFC',
-    address: '121 Anna Salai, Chennai, Tamil Nadu, 600006',
-    accNo: '50200066269962',
-    ifsc: 'HDFC0001994',
-    swift: '-',
-    paymentLink: 'www.irshadtravels.com/pay',
-  },
+  // Printed where a document asks the guest to pay — the company's first bank account.
+  bank: { holder: '', bank: '', address: '', accNo: '', ifsc: '', swift: '', paymentLink: '' },
 
   advancePercent: 50, // % payable to confirm booking
 
@@ -74,7 +71,7 @@ export const company = {
     {
       heading: '2. Payment Policy',
       items: [
-        'Payments can be made through Bank Transfer, UPI or other approved online payment methods. Cash payments are accepted as per applicable Government regulations. Cheques are not accepted. Payments made to any account other than the official Irshad Travels account will not be considered valid.',
+        'Payments can be made through Bank Transfer, UPI or other approved online payment methods. Cash payments are accepted as per applicable Government regulations. Cheques are not accepted. Payments made to any account other than our official company account will not be considered valid.',
       ],
     },
     {
@@ -98,7 +95,7 @@ export const company = {
     {
       heading: '4. Flight Cancellation Policy',
       items: [
-        "Flight tickets are governed by airline rules. Airline delays, cancellations or rescheduling are beyond Irshad Travels's control. Any airline cancellation charges apply as per airline policy. Refunds for missed hotel nights, ferries or sightseeing due to flight disruptions are subject to the respective providers' policies.",
+        "Flight tickets are governed by airline rules. Airline delays, cancellations or rescheduling are beyond our control. Any airline cancellation charges apply as per airline policy. Refunds for missed hotel nights, ferries or sightseeing due to flight disruptions are subject to the respective providers' policies.",
       ],
     },
     {
@@ -136,13 +133,13 @@ export const company = {
     {
       heading: '9. Force Majeure',
       items: [
-        'Irshad Travels is not responsible for disruptions caused by weather, natural disasters, Government restrictions, pandemics, civil unrest, flight or ferry suspensions, or other events beyond our control. Refunds remain subject to supplier policies.',
+        'We are not responsible for disruptions caused by weather, natural disasters, Government restrictions, pandemics, civil unrest, flight or ferry suspensions, or other events beyond our control. Refunds remain subject to supplier policies.',
       ],
     },
     {
       heading: '10. Liability',
       items: [
-        'Irshad Travels acts as a booking facilitator and is not liable for accidents, injuries, loss or theft occurring during third-party services.',
+        'We act as a booking facilitator and is not liable for accidents, injuries, loss or theft occurring during third-party services.',
       ],
     },
     {
@@ -172,7 +169,7 @@ export const company = {
   ],
 
   whyUs: {
-    headline: 'Irshad Travels believes in Quality Tours and Warm Hospitality.',
+    headline: 'We believe in Quality Tours and Warm Hospitality.',
     testimonials: [
       {
         name: 'Nabarun Chakraborty',
@@ -190,13 +187,10 @@ export const company = {
         name: 'Amit Singh',
         platform: 'Tripadvisor',
         rating: 5,
-        review: 'Very well explained, updated itinerary day wise and executed really well. They believe in Punctuality, Quality, Value. Irshad Travels provided us with best service — on time pickup and drop, clean sanitized cars, sightseeing, hassle free booking of ferries and boats.',
+        review: 'Very well explained, updated itinerary day wise and executed really well. They believe in Punctuality, Quality, Value. They provided us with the best service — on time pickup and drop, clean sanitized cars, sightseeing, hassle free booking of ferries and boats.',
       },
     ],
-    reviewLinks: [
-      { label: 'Google', url: 'www.irshadtravels.com' },
-      { label: 'Tripadvisor', url: 'www.irshadtravels.com' },
-    ],
+    reviewLinks: [],
   },
 
   // Gallery images shown on the last page of the PDF. Replace with actual image URLs.
@@ -209,3 +203,29 @@ export const company = {
     'https://images.unsplash.com/photo-1559494007-9f5847c49d94?w=400&q=80',
   ],
 };
+
+/**
+ * Fill `company` from the signed-in company's Organization Profile. Called by the app layout
+ * whenever the profile loads or changes; everything that reads `company` picks it up.
+ */
+export function applyOrgProfile(org) {
+  if (!org) return;
+  const brand = org.brandName || org.officialName;
+  company.name = brand || 'Our Travel Team';
+  company.shortName = org.brandPrefixCode || '';
+  company.gstin = org.gstin || '';
+  const primary = (org.billingAddresses || []).find((b) => b.primary) || (org.billingAddresses || [])[0];
+  company.address = primary?.address ? String(primary.address).split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean) : [];
+  company.emails = (org.emails || []).filter(Boolean);
+  company.phones = (org.supportPhones || []).filter(Boolean);
+  company.website = org.website || '';
+  const banks = (org.bankAccounts || []).filter((b) => b?.accNo);
+  company.bankAccounts = [
+    ...banks.map((b) => `${b.bank || 'Bank'} - ${String(b.accNo).slice(-4)} (${b.currency || 'INR'})`),
+    'Cash in Hand (INR)',
+  ];
+  const b = banks[0];
+  company.bank = b
+    ? { holder: b.holder || brand || '', bank: b.bank || '', address: b.branch || '', accNo: b.accNo, ifsc: b.ifsc || '', swift: '-', paymentLink: '' }
+    : { holder: '', bank: '', address: '', accNo: '', ifsc: '', swift: '', paymentLink: '' };
+}

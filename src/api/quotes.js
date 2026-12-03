@@ -13,6 +13,8 @@ export const quotesApi = {
   pdf: (id) => api.get(`/quotes/${id}/pdf`, { responseType: 'blob' }).then((r) => r.data),
   // Same document as the PDF, as raw HTML — powers the on-screen preview.
   pdfHtml: (id) => api.get(`/quotes/${id}/pdf`, { params: { format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
+  // The quotation document for an unsaved quote (the form's current state) — live preview.
+  previewHtml: (payload) => api.post('/quotes/preview', payload, { responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
   voucherHtml: (id, params) => api.get(`/quotes/${id}/voucher`, { params: { ...params, format: 'html' }, responseType: 'text' }).then((r) => r.data),
   voucherPdf: (id, params) => api.get(`/quotes/${id}/voucher`, { params, responseType: 'blob' }).then((r) => r.data),
   email: (id, email) => api.post(`/quotes/${id}/email`, email ? { email } : {}).then((r) => r.data.data),

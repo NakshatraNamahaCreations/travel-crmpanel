@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Plus, X, AlertTriangle, Check, Wallet, Pencil, ClipboardList, ClipboardCheck, Info } from 'lucide-react';
+import { ArrowLeft, Plus, X, AlertTriangle, Check, Wallet, Pencil, ClipboardList, ClipboardCheck, Info, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { queriesApi } from '../../api/queries.js';
@@ -9,6 +9,7 @@ import { quotesApi } from '../../api/quotes.js';
 import { computePackage, packageWarnings, money } from '../../lib/pricing.js';
 import { tripNo } from '../../lib/format.js';
 import PackageEditor from './PackageEditor.jsx';
+import QuotePreviewPane from './QuotePreviewPane.jsx';
 import PackagePricing from './PackagePricing.jsx';
 import InclusionExclusionEditor from './InclusionExclusionEditor.jsx';
 import CreatableSelect from '../../components/form/CreatableSelect.jsx';
@@ -29,6 +30,9 @@ export default function QuoteBuilderPage({ mode }) {
   const [saving, setSaving] = useState(false);
   const [active, setActive] = useState(0);
   const [editBasics, setEditBasics] = useState(false);
+  // Live PDF preview beside the form; remembered between quotes.
+  const [showPreview, setShowPreview] = useState(() => localStorage.getItem('tcrm_quote_preview') !== 'off');
+  const togglePreview = (on) => { setShowPreview(on); localStorage.setItem('tcrm_quote_preview', on ? 'on' : 'off'); };
 
   const [form, setForm] = useState({
     title: '', currency: 'INR', startDate: '', nights: 1, pax: { adults: 1, children: [] },
@@ -86,18 +90,29 @@ export default function QuoteBuilderPage({ mode }) {
 
   const computed = useMemo(() => form.packages.map((p) => ({ ...computePackage(p), warnings: packageWarnings(p, form.pax.adults) })), [form.packages, form.pax.adults]);
 
+  const buildPayload = () => ({
+    ...(isEdit ? {} : { query: queryId }),
+    title: form.title, currency: form.currency, startDate: form.startDate || undefined,
+    nights: Number(form.nights), pax: form.pax, pricingStrategy: form.pricingStrategy,
+    totalFoc: Number(form.totalFoc) || 0, selectedPackageIndex: form.selectedPackageIndex, packages: form.packages,
+    inclusions: form.inclusions.map((t) => t.trim()).filter(Boolean),
+    exclusions: form.exclusions.map((t) => t.trim()).filter(Boolean),
+  });
+
+  // The preview also needs the trip (guest, destination) and, when editing, the itinerary
+  // days the quote already has — neither is part of what Save sends.
+  const previewPayload = useMemo(() => ({
+    ...buildPayload(),
+    query: isEdit ? existing?.query?._id : queryId,
+    ...(isEdit && existing ? { days: existing.days, quoteNumber: existing.quoteNumber } : {}),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [form, isEdit, existing, queryId]);
+
   const save = async () => {
     if (!form.title.trim()) return toast.error('Give the quote a title');
     setSaving(true);
     try {
-      const payload = {
-        ...(isEdit ? {} : { query: queryId }),
-        title: form.title, currency: form.currency, startDate: form.startDate || undefined,
-        nights: Number(form.nights), pax: form.pax, pricingStrategy: form.pricingStrategy,
-        totalFoc: Number(form.totalFoc) || 0, selectedPackageIndex: form.selectedPackageIndex, packages: form.packages,
-        inclusions: form.inclusions.map((t) => t.trim()).filter(Boolean),
-        exclusions: form.exclusions.map((t) => t.trim()).filter(Boolean),
-      };
+      const payload = buildPayload();
       const saved = inPlace
         ? await quotesApi.update(id, payload)
         : isEdit
@@ -144,9 +159,18 @@ export default function QuoteBuilderPage({ mode }) {
             <Link to={`/trips/${parentId}`} className="max-w-md truncate text-slate-500 hover:text-slate-800">#{tripNo(trip.queryNumber)} • {tripGuest} • {tripDest}</Link>
           </>
         )}
+        <button
+          type="button"
+          onClick={() => togglePreview(!showPreview)}
+          className={cn('ml-auto hidden items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition xl:flex',
+            showPreview ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50')}
+        >
+          <Eye size={14} /> {showPreview ? 'Hide PDF preview' : 'Show PDF preview'}
+        </button>
       </div>
 
-      <div className="space-y-6 px-6 py-6">
+      <div className="flex gap-6 px-6 py-6">
+      <div className="min-w-0 flex-1 space-y-6">
         {/* Which quote is being edited, and what Save will do to it. */}
         {isEdit && existing && (
           <div className={cn(
@@ -340,6 +364,16 @@ export default function QuoteBuilderPage({ mode }) {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Live PDF preview — wide screens only; the form needs the full width otherwise. */}
+      {showPreview && (
+        <aside className="hidden w-[38%] max-w-[560px] shrink-0 xl:block">
+          <div className="sticky top-[64px] h-[calc(100vh-150px)]">
+            <QuotePreviewPane payload={previewPayload} onClose={() => togglePreview(false)} />
+          </div>
+        </aside>
+      )}
       </div>
 
       {/* Sticky action bar */}

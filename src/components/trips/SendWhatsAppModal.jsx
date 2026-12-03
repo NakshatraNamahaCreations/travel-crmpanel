@@ -97,7 +97,7 @@ export default function SendWhatsAppModal({ ctx, defaultKey, onClose }) {
             </p>
           )}
           <p className="mt-1 text-xs text-gray-400">
-            Sends via Gallabox as template <code className="rounded bg-slate-100 px-1">{tpl?.name}</code> — it must already be approved in your Gallabox dashboard under this exact name.
+            Sends the template <code className="rounded bg-slate-100 px-1">{tpl?.name}</code> from your connected WhatsApp number.
           </p>
         </div>
 

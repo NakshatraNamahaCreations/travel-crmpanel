@@ -15,7 +15,7 @@ import Modal from '../../components/ui/Modal.jsx';
 import AccountSelect from '../../components/form/AccountSelect.jsx';
 
 // Bank accounts (config) + trip/guest accounts (API) merged for the debit/credit pickers.
-const BANK_OPTIONS = company.bankAccounts.map((label) => ({ type: 'bank', label, subtitle: 'Manage transactions for the associate bank account' }));
+const bankOptions = () => company.bankAccounts.map((label) => ({ type: 'bank', label, subtitle: 'Manage transactions for the associate bank account' }));
 
 const TABS = [
   ['upcoming', 'Upcoming'], ['past7', 'Past 7 Days'], ['unverified', 'Unverified'],
@@ -64,7 +64,7 @@ function LogPaymentModal({ inst, direction, onClose, onSaved, edit = false }) {
   const setVal = (k) => (v) => setF((s) => ({ ...s, [k]: v }));
 
   const { data: guestAccounts } = useQuery({ queryKey: ['account-options'], queryFn: () => installmentsApi.accounts('') });
-  const accountOpts = useMemo(() => [...(guestAccounts || []), ...BANK_OPTIONS], [guestAccounts]);
+  const accountOpts = useMemo(() => [...(guestAccounts || []), ...bankOptions()], [guestAccounts]);
 
   const copyPhone = () => {
     const p = inst.guest?.phones?.[0];

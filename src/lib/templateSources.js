@@ -109,7 +109,7 @@ export const TEMPLATE_SOURCES = [
   { key: 'invoice_amount', group: 'Money', label: 'Invoice amount', resolve: ({ invoice }) => inr(invoice?.amount) },
 
   { key: 'company_name', group: 'Company', label: 'Company name', resolve: ({ org }) => org?.brandName || org?.officialName || company.name },
-  { key: 'company_short', group: 'Company', label: 'Company short name', resolve: ({ org }) => org?.brandPrefixCode || company.shortName },
+  { key: 'company_short', group: 'Company', label: 'Company short name', resolve: ({ org }) => org?.brandPrefixCode || org?.brandName || org?.officialName || company.shortName || company.name },
   { key: 'company_phone', group: 'Company', label: 'Company phone', resolve: ({ org }) => org?.supportPhones?.[0] || company.phones?.[0] || '' },
   { key: 'company_website', group: 'Company', label: 'Company website', resolve: ({ org }) => org?.website || company.website || '' },
 

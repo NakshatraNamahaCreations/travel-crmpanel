@@ -272,7 +272,7 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
         )}
 
         <div className="border-t border-slate-100 px-5 py-2 text-center text-[11px] text-slate-400">
-          ProTip: Install {company.shortName} WhatsApp (mobile or desktop) for easy messaging.
+          ProTip: Install WhatsApp (mobile or desktop) for easy messaging.
         </div>
       </div>
     </div>

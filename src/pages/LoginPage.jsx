@@ -222,7 +222,7 @@ export default function LoginPage() {
               <Compass size={20} className="text-white" />
             </div>
             <div>
-              <p className="text-[15px] font-bold leading-tight text-white drop-shadow">Irshad Travels</p>
+              <p className="text-[15px] font-bold leading-tight text-white drop-shadow">Travel CRM</p>
               <p className="text-[10px] uppercase tracking-widest text-white/60">Trip CRM</p>
             </div>
           </div>
@@ -277,7 +277,7 @@ export default function LoginPage() {
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-lg">
               <Compass size={28} />
             </div>
-            <h1 className="mt-3 text-xl font-bold text-slate-900">Irshad Travels</h1>
+            <h1 className="mt-3 text-xl font-bold text-slate-900">Travel CRM</h1>
           </div>
 
           <div className="form-anim relative w-full max-w-[400px]">
@@ -382,7 +382,7 @@ export default function LoginPage() {
                 <span className="text-slate-300">·</span>
                 <span>Tours, Transfers & Stays</span>
                 <span className="text-slate-300">·</span>
-                <span>© 2026 Irshad Travels</span>
+                <span>© 2026 Travel CRM</span>
               </div>
               <p className="mt-1.5 text-[10.5px] text-slate-400">
                 Developed by <span className="font-semibold text-brand-600">NNC Digital</span>

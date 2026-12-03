@@ -37,32 +37,32 @@ const RECOMMENDED_OFF = ['msclkid', 'li_fat_id', 'ga_client_id'];
 const SAMPLES = [
   {
     label: 'Instagram ad',
-    url: 'https://irshadtravels.com/maldives-packages?utm_source=ig&utm_medium=paid_social&utm_campaign=irs-meta-reels-maldives-202611&utm_content=reel-1&fbclid=IwZXh0bgNhZW0BMQABHZ',
+    url: 'https://yourtravelsite.com/maldives-packages?utm_source=ig&utm_medium=paid_social&utm_campaign=irs-meta-reels-maldives-202611&utm_content=reel-1&fbclid=IwZXh0bgNhZW0BMQABHZ',
     referrer: 'https://l.instagram.com/',
   },
   {
     label: 'Google ad',
-    url: 'https://irshadtravels.com/kashmir-tour-packages?utm_source=google&utm_medium=cpc&utm_campaign=irs-gads-kashmir-202611&utm_term=kashmir+honeymoon+package&gclid=Cj0KCQjw2pO7BhCbARIsAEwT',
+    url: 'https://yourtravelsite.com/kashmir-tour-packages?utm_source=google&utm_medium=cpc&utm_campaign=irs-gads-kashmir-202611&utm_term=kashmir+honeymoon+package&gclid=Cj0KCQjw2pO7BhCbARIsAEwT',
     referrer: '',
   },
   {
     label: 'Google search (free)',
-    url: 'https://irshadtravels.com/blog/best-time-to-visit-maldives',
+    url: 'https://yourtravelsite.com/blog/best-time-to-visit-maldives',
     referrer: 'https://www.google.com/',
   },
   {
     label: 'WhatsApp broadcast',
-    url: 'https://irshadtravels.com/dubai-offers?utm_source=whatsapp&utm_medium=broadcast&utm_campaign=irs-wa-dubai-diwali-202611',
+    url: 'https://yourtravelsite.com/dubai-offers?utm_source=whatsapp&utm_medium=broadcast&utm_campaign=irs-wa-dubai-diwali-202611',
     referrer: '',
   },
   {
     label: 'Partner link',
-    url: 'https://irshadtravels.com/kerala-backwaters?ref=blog-cta-inline&utm_source=traveldiaries&utm_medium=referral&utm_campaign=irs-partner-traveldiaries',
+    url: 'https://yourtravelsite.com/kerala-backwaters?ref=blog-cta-inline&utm_source=traveldiaries&utm_medium=referral&utm_campaign=irs-partner-traveldiaries',
     referrer: 'https://traveldiaries.in/kerala-guide',
   },
   {
     label: 'No tags at all',
-    url: 'https://irshadtravels.com/contact',
+    url: 'https://yourtravelsite.com/contact',
     referrer: '',
   },
 ];
@@ -816,7 +816,7 @@ export default function LeadCapturePage() {
             <TagList
               values={draft.siteHosts}
               disabled={!canEdit}
-              placeholder="irshadtravels.com"
+              placeholder="yourtravelsite.com"
               onChange={(v) => set({ siteHosts: v })}
             />
           </RuleRow>

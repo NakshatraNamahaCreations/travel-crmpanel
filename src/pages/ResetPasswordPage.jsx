@@ -65,7 +65,7 @@ export default function ResetPasswordPage() {
         <div className="mb-6 flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-white"><Compass size={17} /></span>
           <div>
-            <p className="text-sm font-bold text-slate-900">Irshad Travels</p>
+            <p className="text-sm font-bold text-slate-900">Travel CRM</p>
             <p className="text-[11px] uppercase tracking-wide text-slate-400">Trip CRM</p>
           </div>
         </div>

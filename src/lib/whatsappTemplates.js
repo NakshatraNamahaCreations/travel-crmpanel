@@ -60,11 +60,12 @@ export const WHATSAPP_TEMPLATES = [
     label: 'Quotation Sent',
     name: 'quotation_sent',
     stage: 'quote',
-    body: `🏝️ *Your Maldives Holiday Quotation Is Ready*
+    get body() {
+      return `🏝️ *Your Maldives Holiday Quotation Is Ready*
 
 Hi {{customer_name}} 👋
 
-Thank you for choosing ${company.shortName}.
+Thank you for choosing ${company.shortName || company.name}.
 
 Your customized Maldives holiday quotation is ready:
 
@@ -75,7 +76,8 @@ Your customized Maldives holiday quotation is ready:
 
 📄 View your quotation: {{quotation_link}}
 
-Please review the itinerary and let us know if you'd like any changes.`,
+Please review the itinerary and let us know if you'd like any changes.`;
+    },
     fill: ({ query, quote, links }) => ({
       customer_name: guestName(query),
       travel_dates: travelDates(query, quote),
@@ -90,7 +92,8 @@ Please review the itinerary and let us know if you'd like any changes.`,
     label: 'Enquiry Received',
     name: 'enquiry_received',
     stage: 'quote',
-    body: `🙏 *Thank You for Your Enquiry*
+    get body() {
+      return `🙏 *Thank You for Your Enquiry*
 
 Hi {{customer_name}} 👋
 
@@ -100,7 +103,8 @@ We've received your enquiry and our holiday expert is already working on it.
 📅 Travel dates: {{travel_dates}}
 👨‍👩‍👧‍👦 Travellers: {{traveller_count}}
 
-You'll receive a customized quotation shortly. For anything urgent, call us on ${company.phones[0]}.`,
+You'll receive a customized quotation shortly. For anything urgent, ${company.phones?.[0] ? `call us on ${company.phones[0]}` : 'reply to this message'}.`;
+    },
     fill: ({ query, quote }) => ({
       customer_name: guestName(query),
       trip_no: tripNo(query) || '',
@@ -114,17 +118,19 @@ You'll receive a customized quotation shortly. For anything urgent, call us on $
     label: 'Quotation Follow-up',
     name: 'quotation_followup',
     stage: 'quote',
-    body: `*Quotation Follow-up*
+    get body() {
+      return `*Quotation Follow-up*
 
 Hi {{customer_name}} 👋
 
-Just checking in regarding your ${company.shortName} holiday quotation for {{travel_dates}}. 🏝️
+Just checking in regarding your ${company.shortName || company.name} holiday quotation for {{travel_dates}}. 🏝️
 
 If you'd like changes to hotels, itinerary, activities, duration or budget, our team will be happy to customize it.
 
 📄 View your quotation: {{quotation_link}}
 
-If everything looks good, reply "APPROVE" and we'll take you through the next steps.`,
+If everything looks good, reply "APPROVE" and we'll take you through the next steps.`;
+    },
     fill: ({ query, quote, links }) => ({
       customer_name: guestName(query),
       travel_dates: travelDates(query, quote),
@@ -136,17 +142,19 @@ If everything looks good, reply "APPROVE" and we'll take you through the next st
     label: 'Quotation Approved — Payment Request',
     name: 'payment_request',
     stage: 'payment',
-    body: `*Quotation Approved - Payment Request*
+    get body() {
+      return `*Quotation Approved - Payment Request*
 
 Hi {{customer_name}} 👋
 
-Your ${company.shortName} package has been approved and is ready for booking.
+Your ${company.shortName || company.name} package has been approved and is ready for booking.
 
 💰 Amount payable: ₹{{payment_amount}}
 
 💳 Make Payment: {{payment_link}}
 
-Once payment is received, we'll proceed with the hotel, ferry and travel arrangements.`,
+Once payment is received, we'll proceed with the hotel, ferry and travel arrangements.`;
+    },
     fill: ({ query, installment, quote, links }) => ({
       customer_name: guestName(query),
       payment_amount: inr(installment?.amount ?? pkgValue(quote)),
@@ -159,11 +167,12 @@ Once payment is received, we'll proceed with the hotel, ferry and travel arrange
     label: 'Payment Receipt',
     name: 'payment_receipt',
     stage: 'payment',
-    body: `✅ *Payment Receipt*
+    get body() {
+      return `✅ *Payment Receipt*
 
 Hi {{customer_name}},
 
-Thank you for your payment towards your ${company.shortName} holiday package.
+Thank you for your payment towards your ${company.shortName || company.name} holiday package.
 
 💰 Amount received: ₹{{amount}}
 🧾 Receipt No.: {{receipt_number}}
@@ -171,7 +180,8 @@ Thank you for your payment towards your ${company.shortName} holiday package.
 
 📄 View / Download Receipt: {{receipt_link}}
 
-Your booking arrangements will continue as planned. 🏝️`,
+Your booking arrangements will continue as planned. 🏝️`;
+    },
     fill: ({ query, installment, links }) => ({
       customer_name: guestName(query),
       amount: inr(installment?.paidAmount ?? installment?.amount),
@@ -185,7 +195,8 @@ Your booking arrangements will continue as planned. 🏝️`,
     label: 'Next Instalment Reminder',
     name: 'next_instalment_reminder',
     stage: 'payment',
-    body: `🏝️ *Next Instalment Reminder – ${company.shortName}*
+    get body() {
+      return `🏝️ *Next Instalment Reminder – ${company.shortName || company.name}*
 
 Hi {{customer_name}},
 
@@ -198,7 +209,8 @@ The next instalment of ₹{{pending_amount}} is now due, so our team can confirm
 
 💳 Complete Payment: {{payment_link}}
 
-If you've already paid, simply share the payment reference with us.`,
+If you've already paid, simply share the payment reference with us.`;
+    },
     fill: ({ query, quote, installment, links }) => ({
       customer_name: guestName(query),
       pending_amount: inr((installment?.amount || 0) - (installment?.paidAmount || 0) || installment?.amount),
@@ -211,7 +223,8 @@ If you've already paid, simply share the payment reference with us.`,
     label: 'Instalment Overdue',
     name: 'instalment_overdue',
     stage: 'payment',
-    body: `⏰ *Payment Reminder – ${company.shortName}*
+    get body() {
+      return `⏰ *Payment Reminder – ${company.shortName || company.name}*
 
 Hi {{customer_name}},
 
@@ -222,7 +235,8 @@ Your instalment of ₹{{pending_amount}} was due on {{due_date}} and we haven't 
 
 💳 Complete Payment: {{payment_link}}
 
-Hotels and transfers are held only until this payment clears, so please complete it at the earliest. If you've already paid, share the payment reference and we'll update our records.`,
+Hotels and transfers are held only until this payment clears, so please complete it at the earliest. If you've already paid, share the payment reference and we'll update our records.`;
+    },
     fill: ({ query, quote, installment, links }) => ({
       customer_name: guestName(query),
       pending_amount: inr((installment?.amount || 0) - (installment?.paidAmount || 0) || installment?.amount),
@@ -316,11 +330,12 @@ Please keep this invoice for your records.`,
     label: 'Package Confirmed',
     name: 'package_confirmed',
     stage: 'booking',
-    body: `🎉 *Your Maldives Holiday Is Confirmed!*
+    get body() {
+      return `🎉 *Your Maldives Holiday Is Confirmed!*
 
 Hi {{customer_name}},
 
-We're happy to officially confirm your ${company.shortName} holiday package.
+We're happy to officially confirm your ${company.shortName || company.name} holiday package.
 
 🏝️ Package: {{package_name}}
 📅 Travel dates: {{travel_dates}}
@@ -328,7 +343,8 @@ We're happy to officially confirm your ${company.shortName} holiday package.
 🏨 Hotels: {{hotel_summary}}
 🚢 Ferry: {{ferry_summary}}
 
-📄 View confirmed package: {{booking_link}}`,
+📄 View confirmed package: {{booking_link}}`;
+    },
     fill: ({ query, quote, links }) => ({
       customer_name: guestName(query),
       package_name: pkgName(quote),
@@ -365,7 +381,8 @@ Please keep these accessible during your trip. Our local team will assist you th
     name: 'pre_departure',
     stage: 'booking',
     needs: { kind: 'voucher', as: 'documents' },
-    body: `✈️ *Your Maldives Trip Starts Soon!*
+    get body() {
+      return `✈️ *Your Maldives Trip Starts Soon!*
 
 Hi {{customer_name}},
 
@@ -377,7 +394,8 @@ Your holiday begins on {{start_date}} — here's everything in one place.
 
 📄 Travel Documents: {{document_link}}
 
-Please carry a valid photo ID for every traveller and keep your documents handy. Anything you need, call us on ${company.phones[0]}. 🌊`,
+Please carry a valid photo ID for every traveller and keep your documents handy. Anything you need, ${company.phones?.[0] ? `call us on ${company.phones[0]}` : 'reply to this message'}. 🌊`;
+    },
     fill: ({ query, quote, links }) => ({
       customer_name: guestName(query),
       start_date: dt(quote?.startDate || query?.startDate),
@@ -392,17 +410,19 @@ Please carry a valid photo ID for every traveller and keep your documents handy.
     label: 'Post-Trip / Review',
     name: 'post_trip_review',
     stage: 'booking',
-    body: `❤️ *We Hope You Had an Amazing Maldives Journey*
+    get body() {
+      return `❤️ *We Hope You Had an Amazing Maldives Journey*
 
 Hi {{customer_name}},
 
-We hope you had a wonderful time exploring the Maldives with ${company.shortName}. 🏝️🌊
+We hope you had a wonderful time exploring the Maldives with ${company.shortName || company.name}. 🏝️🌊
 
 If you enjoyed your experience, we'd truly appreciate a review.
 
 ⭐ Share your experience: {{review_link}}
 
-Thank you once again — we hope to welcome you back soon!`,
+Thank you once again — we hope to welcome you back soon!`;
+    },
     fill: ({ query, links }) => ({
       customer_name: guestName(query),
       review_link: links?.review || company.whyUs?.reviewLinks?.[0]?.url || company.website || '',

@@ -40,6 +40,9 @@ function similarHotels(packages, currentIndex, firstNight) {
   return out;
 }
 
+// "IRT (Irshad Travels)" when the company has a short code, else just its name.
+const brandLine = () => (company.shortName && company.shortName !== company.name ? `${company.shortName} (${company.name})` : company.name);
+
 const bookingLink = (q, i) => `${company.paymentBaseUrl}/${q.quoteNumber || q.query?.queryNumber || ''}${i + 1}`;
 const firstInstalment = (pkg) => Math.round(((pkg.sellingPrice || 0) * company.firstInstalmentPercent) / 100);
 
@@ -68,7 +71,7 @@ export function buildWhatsAppText(q, { hideTotalPrice = false, includeItinerary 
   const L = [];
 
   L.push(`Hi ${b.guestName},`, '');
-  L.push(`Greetings from ${company.shortName}.`, '');
+  L.push(`Greetings from ${company.shortName || company.name}.`, '');
   L.push('Thank you for your query with us. As per your requirements, following are the package details:', '');
   L.push(`*Trip ID ${tripNo(q.query?.queryNumber)}* (${b.packages.length} Package ${b.packages.length === 1 ? 'Category/Option' : 'Categories/Options'})`, '');
   L.push(`*${b.dest} Trip*`);
@@ -141,7 +144,7 @@ export function buildWhatsAppText(q, { hideTotalPrice = false, includeItinerary 
   }
 
   L.push(`Looking forward to hosting you! — ${company.name}`);
-  L.push(`${company.phones[0]} · ${company.website}`);
+  { const contact = [company.phones?.[0], company.website].filter(Boolean).join(' · '); if (contact) L.push(contact); }
   return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -165,7 +168,7 @@ export function buildEmailHtml(q, { removeItinerary = false, removeTerms = false
 
   out.push(`<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:680px;font-size:13px;line-height:1.5">`);
   out.push(`<p>Hello <b>${esc(b.guestName)}</b>,</p>`);
-  out.push(`<p>Thank you for considering <b>${esc(company.name)}</b> (GSTIN - ${esc(company.gstin)}) for tourism. We ensure every detail is handled to guarantee a seamless and stress-free travel experience.</p>`);
+  out.push(`<p>Thank you for considering <b>${esc(company.name)}</b>${company.gstin ? ` (GSTIN - ${esc(company.gstin)})` : ''} for tourism. We ensure every detail is handled to guarantee a seamless and stress-free travel experience.</p>`);
   out.push(`<p>When booking with ${esc(company.name)}, know that we specialize in tourism, which will get your heart racing and leave you with unforgettable memories. Our travel advisors have created an itinerary that caters to your exciting desires, from the <b>Beautiful Islands to the Beaches of ${esc(b.dest)}</b>.</p>`);
 
   // Package Overview
@@ -271,7 +274,7 @@ export function buildEmailHtml(q, { removeItinerary = false, removeTerms = false
   if (!removeTerms) {
     out.push(`<div style="margin-top:14px;border-top:1px solid #e5e7eb;padding-top:10px;color:#6b7280;font-size:11px">`);
     out.push(`<b>Terms:</b> ${esc(company.bookingTerms)} Packages, hotels &amp; cruises are subject to availability.`);
-    out.push(`<br/>${esc(company.name)} · ${esc(company.phones[0])} · ${esc(company.emails[0])} · ${esc(company.website)}`);
+    out.push(`<br/>${[company.name, company.phones?.[0], company.emails?.[0], company.website].filter(Boolean).map(esc).join(' · ')}`);
     out.push('</div>');
   }
 
@@ -313,7 +316,7 @@ function bookingBasics(row, { org, guest, pax } = {}) {
 }
 
 export function buildHotelBookingSubject(row, queryNumber) {
-  return `Trip ID : ${tripNo(queryNumber)} :: Booking request from ${company.shortName} (${company.name}) to ${row.name}`;
+  return `Trip ID : ${tripNo(queryNumber)} :: Booking request from ${brandLine()} to ${row.name}`;
 }
 
 export function buildHotelBookingEmailHtml(row, { org, guest, pax, queryNumber, price = true, billing = true, contact = false } = {}) {
@@ -322,7 +325,7 @@ export function buildHotelBookingEmailHtml(row, { org, guest, pax, queryNumber, 
 
   out.push(`<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:640px;font-size:13px;line-height:1.6">`);
   out.push(`<p>Dear Sir/Madam,</p>`);
-  out.push(`<p>Greetings from <b>${esc(company.shortName)} (${esc(company.name)})</b> !!!</p>`);
+  out.push(`<p>Greetings from <b>${esc(brandLine())}</b> !!!</p>`);
   out.push(`<p>We are pleased to share the below booking, Would request you to please <b>BOOK &amp; CONFIRM</b> the same.</p>`);
   out.push(badge(`Trip ID: ${esc(tripNo(queryNumber))}`));
 
@@ -365,7 +368,7 @@ export function buildHotelBookingWhatsAppText(row, { org, guest, pax, queryNumbe
   const bb = bookingBasics(row, { org, guest, pax });
   const L = [];
   L.push('Dear Sir/Madam,', '');
-  L.push(`Greetings from *${company.shortName} (${company.name})* !!!`, '');
+  L.push(`Greetings from *${brandLine()}* !!!`, '');
   L.push('We are pleased to share the below booking, Would request you to please *BOOK & CONFIRM* the same.', '');
   L.push(`🆔 *Trip ID:* ${tripNo(queryNumber)}`, '');
   L.push(`🏨 *Hotel:* ${row.name}${row.city ? `, ${row.city}` : ''}`);
