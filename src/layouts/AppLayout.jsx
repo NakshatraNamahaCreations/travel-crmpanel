@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { PageLoading } from '../components/PageLoading.jsx';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
 import { X, AlertTriangle, Lock } from 'lucide-react';
 import TopNav from '../components/TopNav.jsx';
@@ -124,7 +125,7 @@ function GatedOutlet() {
   const { hasModule } = useAuth();
   const module = moduleForPath(pathname);
   if (module && !hasModule(module)) return <ModuleLocked module={module} />;
-  return <Outlet />;
+  return <Suspense fallback={<PageLoading />}><Outlet /></Suspense>;
 }
 
 /**

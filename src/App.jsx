@@ -1,89 +1,114 @@
+import { lazy, Suspense } from 'react';
+import { PageLoading } from './components/PageLoading.jsx';
+
+// Pages load on first open, so the first screen appears quickly. A few seconds after the
+// CRM has loaded, the rest are fetched quietly in the background, so later clicks are instant.
+const pageLoaders = [];
+// After a new deploy, a tab opened earlier asks for page files that no longer exist: reload
+// once to pick up the new version instead of showing an error.
+const page = (load) => {
+  pageLoaders.push(load);
+  return lazy(() => load().then((m) => { sessionStorage.removeItem('tcrm_chunk_reload'); return m; }).catch((err) => {
+    if (!sessionStorage.getItem('tcrm_chunk_reload')) {
+      sessionStorage.setItem('tcrm_chunk_reload', '1');
+      window.location.reload();
+      return new Promise(() => {});
+    }
+    throw err;
+  }));
+};
+if (typeof window !== 'undefined') {
+  window.addEventListener('load', () => {
+    const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1));
+    setTimeout(() => idle(() => pageLoaders.forEach((load) => load().catch(() => {}))), 3000);
+  }, { once: true });
+}
 import { Routes, Route, Navigate } from 'react-router-dom';
 import AppLayout from './layouts/AppLayout.jsx';
 import OwnerLayout from './layouts/OwnerLayout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import LandingPage from './pages/LandingPage.jsx';
-import SignupPage from './pages/SignupPage.jsx';
 import { useAuth } from './store/AuthContext.jsx';
-import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
-import EnquiryFormPage from './pages/public/EnquiryFormPage.jsx';
-import OverviewPage from './pages/owner/OverviewPage.jsx';
-import CompaniesListPage from './pages/owner/CompaniesListPage.jsx';
-import CompanyDetailPage from './pages/owner/CompanyDetailPage.jsx';
-import PlansPage from './pages/owner/PlansPage.jsx';
-import DashboardPage from './pages/DashboardPage.jsx';
-import TasksPage from './pages/TasksPage.jsx';
-import WhatsappTemplatesPage from './pages/whatsapp/WhatsappTemplatesPage.jsx';
-import WhatsappConnectionPage from './pages/whatsapp/WhatsappConnectionPage.jsx';
 import Placeholder from './components/Placeholder.jsx';
-import NotificationsPage from './pages/NotificationsPage.jsx';
-import TripsListPage from './pages/trips/TripsListPage.jsx';
-import TripPlanRequestsPage from './pages/trips/TripPlanRequestsPage.jsx';
-import NewQueryPage from './pages/trips/NewQueryPage.jsx';
-import UploadQueriesPage from './pages/trips/UploadQueriesPage.jsx';
-import QueryDetailPage from './pages/trips/QueryDetailPage.jsx';
-import QuoteBuilderPage from './pages/quotes/QuoteBuilderPage.jsx';
-import QuoteViewPage from './pages/quotes/QuoteViewPage.jsx';
-import CreateItineraryPage from './pages/quotes/CreateItineraryPage.jsx';
-import ConversionPage from './pages/quotes/ConversionPage.jsx';
-import QuotationDocument from './pages/quotes/QuotationDocument.jsx';
-import SalesReportPage from './pages/reports/SalesReportPage.jsx';
-import LeadSourcesPage from './pages/leads/LeadSourcesPage.jsx';
-import LeadAssignmentPage from './pages/leads/LeadAssignmentPage.jsx';
-import TrackingLinksPage from './pages/leads/TrackingLinksPage.jsx';
-import LeadCapturePage from './pages/leads/LeadCapturePage.jsx';
-import LeadSetupPage from './pages/leads/LeadSetupPage.jsx';
-import IntegrationsPage from './pages/leads/IntegrationsPage.jsx';
-import NewIntegrationPage from './pages/leads/NewIntegrationPage.jsx';
-import IntegrationDetailPage from './pages/leads/IntegrationDetailPage.jsx';
-import CreateIntegrationPage from './pages/leads/CreateIntegrationPage.jsx';
-import OperationsReportPage from './pages/reports/OperationsReportPage.jsx';
-import BookingsListPage from './pages/bookings/BookingsListPage.jsx';
-import BookingDetailPage from './pages/bookings/BookingDetailPage.jsx';
-import HotelBookingsPage from './pages/bookings/HotelBookingsPage.jsx';
-import HotelCheckinsPage from './pages/bookings/HotelCheckinsPage.jsx';
-import OperationalBookingsPage from './pages/bookings/OperationalBookingsPage.jsx';
-import QuoteBookingsDiffPage from './pages/bookings/QuoteBookingsDiffPage.jsx';
-import PaymentsLedgerPage from './pages/accounting/PaymentsLedgerPage.jsx';
-import InvoicesPage from './pages/accounting/InvoicesPage.jsx';
-import InvoiceViewPage from './pages/accounting/InvoiceViewPage.jsx';
-import AccountsPage from './pages/accounting/AccountsPage.jsx';
-import NewAccountPage from './pages/accounting/NewAccountPage.jsx';
-import TransactionsPage from './pages/accounting/TransactionsPage.jsx';
-import TripCheckInOutReportPage from './pages/accounting/TripCheckInOutReportPage.jsx';
-import UsersPage from './pages/settings/UsersPage.jsx';
-import OrganizationPage from './pages/settings/OrganizationPage.jsx';
-import OrgProfilePage from './pages/settings/OrgProfilePage.jsx';
-import QuotationTemplatePage from './pages/settings/QuotationTemplatePage.jsx';
-import ProfilePage from './pages/settings/ProfilePage.jsx';
-import InclusionsExclusionsPage from './pages/settings/InclusionsExclusionsPage.jsx';
-import HotelsListPage from './pages/services/HotelsListPage.jsx';
-import HotelDetailPage from './pages/services/HotelDetailPage.jsx';
-import HotelFormPage from './pages/services/HotelFormPage.jsx';
-import HotelPricesPage from './pages/services/HotelPricesPage.jsx';
-import UploadHotelPricesPage from './pages/services/UploadHotelPricesPage.jsx';
-import UploadHotelsPage from './pages/services/UploadHotelsPage.jsx';
-import CalculatePricePage from './pages/services/CalculatePricePage.jsx';
 import HotelOptionsPage, { HOTEL_OPTION_CONFIGS, CAB_TYPES_CONFIG } from './pages/services/HotelOptionsPage.jsx';
-import CitiesPage from './pages/services/CitiesPage.jsx';
-import StatesPage from './pages/services/StatesPage.jsx';
-import GeneralHotelNotesPage from './pages/services/GeneralHotelNotesPage.jsx';
-import MergeHotelsPage from './pages/services/MergeHotelsPage.jsx';
-import TransportListPage from './pages/services/TransportListPage.jsx';
-import TransportDetailPage from './pages/services/TransportDetailPage.jsx';
-import TransportFormPage from './pages/services/TransportFormPage.jsx';
-import TransportPricesPage from './pages/services/TransportPricesPage.jsx';
-import UploadTransportPricesPage from './pages/services/UploadTransportPricesPage.jsx';
-import TransportCalculatePricePage from './pages/services/TransportCalculatePricePage.jsx';
-import ActivitiesListPage from './pages/services/ActivitiesListPage.jsx';
-import ActivityDetailPage from './pages/services/ActivityDetailPage.jsx';
-import ActivityFormPage from './pages/services/ActivityFormPage.jsx';
-import ActivityPricesPage from './pages/services/ActivityPricesPage.jsx';
-import UploadActivityPricesPage from './pages/services/UploadActivityPricesPage.jsx';
-import ActivityCalculatePricePage from './pages/services/ActivityCalculatePricePage.jsx';
-import ImportPage from './pages/services/ImportPage.jsx';
-import DestinationsPage from './pages/services/DestinationsPage.jsx';
+const SignupPage = page(() => import('./pages/SignupPage.jsx'));
+const ResetPasswordPage = page(() => import('./pages/ResetPasswordPage.jsx'));
+const EnquiryFormPage = page(() => import('./pages/public/EnquiryFormPage.jsx'));
+const OverviewPage = page(() => import('./pages/owner/OverviewPage.jsx'));
+const CompaniesListPage = page(() => import('./pages/owner/CompaniesListPage.jsx'));
+const CompanyDetailPage = page(() => import('./pages/owner/CompanyDetailPage.jsx'));
+const PlansPage = page(() => import('./pages/owner/PlansPage.jsx'));
+const DashboardPage = page(() => import('./pages/DashboardPage.jsx'));
+const TasksPage = page(() => import('./pages/TasksPage.jsx'));
+const WhatsappTemplatesPage = page(() => import('./pages/whatsapp/WhatsappTemplatesPage.jsx'));
+const WhatsappConnectionPage = page(() => import('./pages/whatsapp/WhatsappConnectionPage.jsx'));
+const NotificationsPage = page(() => import('./pages/NotificationsPage.jsx'));
+const TripsListPage = page(() => import('./pages/trips/TripsListPage.jsx'));
+const TripPlanRequestsPage = page(() => import('./pages/trips/TripPlanRequestsPage.jsx'));
+const NewQueryPage = page(() => import('./pages/trips/NewQueryPage.jsx'));
+const UploadQueriesPage = page(() => import('./pages/trips/UploadQueriesPage.jsx'));
+const QueryDetailPage = page(() => import('./pages/trips/QueryDetailPage.jsx'));
+const QuoteBuilderPage = page(() => import('./pages/quotes/QuoteBuilderPage.jsx'));
+const QuoteViewPage = page(() => import('./pages/quotes/QuoteViewPage.jsx'));
+const CreateItineraryPage = page(() => import('./pages/quotes/CreateItineraryPage.jsx'));
+const ConversionPage = page(() => import('./pages/quotes/ConversionPage.jsx'));
+const QuotationDocument = page(() => import('./pages/quotes/QuotationDocument.jsx'));
+const SalesReportPage = page(() => import('./pages/reports/SalesReportPage.jsx'));
+const LeadSourcesPage = page(() => import('./pages/leads/LeadSourcesPage.jsx'));
+const LeadAssignmentPage = page(() => import('./pages/leads/LeadAssignmentPage.jsx'));
+const TrackingLinksPage = page(() => import('./pages/leads/TrackingLinksPage.jsx'));
+const LeadCapturePage = page(() => import('./pages/leads/LeadCapturePage.jsx'));
+const LeadSetupPage = page(() => import('./pages/leads/LeadSetupPage.jsx'));
+const IntegrationsPage = page(() => import('./pages/leads/IntegrationsPage.jsx'));
+const NewIntegrationPage = page(() => import('./pages/leads/NewIntegrationPage.jsx'));
+const IntegrationDetailPage = page(() => import('./pages/leads/IntegrationDetailPage.jsx'));
+const CreateIntegrationPage = page(() => import('./pages/leads/CreateIntegrationPage.jsx'));
+const OperationsReportPage = page(() => import('./pages/reports/OperationsReportPage.jsx'));
+const BookingsListPage = page(() => import('./pages/bookings/BookingsListPage.jsx'));
+const BookingDetailPage = page(() => import('./pages/bookings/BookingDetailPage.jsx'));
+const HotelBookingsPage = page(() => import('./pages/bookings/HotelBookingsPage.jsx'));
+const HotelCheckinsPage = page(() => import('./pages/bookings/HotelCheckinsPage.jsx'));
+const OperationalBookingsPage = page(() => import('./pages/bookings/OperationalBookingsPage.jsx'));
+const QuoteBookingsDiffPage = page(() => import('./pages/bookings/QuoteBookingsDiffPage.jsx'));
+const PaymentsLedgerPage = page(() => import('./pages/accounting/PaymentsLedgerPage.jsx'));
+const InvoicesPage = page(() => import('./pages/accounting/InvoicesPage.jsx'));
+const InvoiceViewPage = page(() => import('./pages/accounting/InvoiceViewPage.jsx'));
+const AccountsPage = page(() => import('./pages/accounting/AccountsPage.jsx'));
+const NewAccountPage = page(() => import('./pages/accounting/NewAccountPage.jsx'));
+const TransactionsPage = page(() => import('./pages/accounting/TransactionsPage.jsx'));
+const TripCheckInOutReportPage = page(() => import('./pages/accounting/TripCheckInOutReportPage.jsx'));
+const UsersPage = page(() => import('./pages/settings/UsersPage.jsx'));
+const OrganizationPage = page(() => import('./pages/settings/OrganizationPage.jsx'));
+const OrgProfilePage = page(() => import('./pages/settings/OrgProfilePage.jsx'));
+const QuotationTemplatePage = page(() => import('./pages/settings/QuotationTemplatePage.jsx'));
+const ProfilePage = page(() => import('./pages/settings/ProfilePage.jsx'));
+const InclusionsExclusionsPage = page(() => import('./pages/settings/InclusionsExclusionsPage.jsx'));
+const HotelsListPage = page(() => import('./pages/services/HotelsListPage.jsx'));
+const HotelDetailPage = page(() => import('./pages/services/HotelDetailPage.jsx'));
+const HotelFormPage = page(() => import('./pages/services/HotelFormPage.jsx'));
+const HotelPricesPage = page(() => import('./pages/services/HotelPricesPage.jsx'));
+const UploadHotelPricesPage = page(() => import('./pages/services/UploadHotelPricesPage.jsx'));
+const UploadHotelsPage = page(() => import('./pages/services/UploadHotelsPage.jsx'));
+const CalculatePricePage = page(() => import('./pages/services/CalculatePricePage.jsx'));
+const CitiesPage = page(() => import('./pages/services/CitiesPage.jsx'));
+const StatesPage = page(() => import('./pages/services/StatesPage.jsx'));
+const GeneralHotelNotesPage = page(() => import('./pages/services/GeneralHotelNotesPage.jsx'));
+const MergeHotelsPage = page(() => import('./pages/services/MergeHotelsPage.jsx'));
+const TransportListPage = page(() => import('./pages/services/TransportListPage.jsx'));
+const TransportDetailPage = page(() => import('./pages/services/TransportDetailPage.jsx'));
+const TransportFormPage = page(() => import('./pages/services/TransportFormPage.jsx'));
+const TransportPricesPage = page(() => import('./pages/services/TransportPricesPage.jsx'));
+const UploadTransportPricesPage = page(() => import('./pages/services/UploadTransportPricesPage.jsx'));
+const TransportCalculatePricePage = page(() => import('./pages/services/TransportCalculatePricePage.jsx'));
+const ActivitiesListPage = page(() => import('./pages/services/ActivitiesListPage.jsx'));
+const ActivityDetailPage = page(() => import('./pages/services/ActivityDetailPage.jsx'));
+const ActivityFormPage = page(() => import('./pages/services/ActivityFormPage.jsx'));
+const ActivityPricesPage = page(() => import('./pages/services/ActivityPricesPage.jsx'));
+const UploadActivityPricesPage = page(() => import('./pages/services/UploadActivityPricesPage.jsx'));
+const ActivityCalculatePricePage = page(() => import('./pages/services/ActivityCalculatePricePage.jsx'));
+const ImportPage = page(() => import('./pages/services/ImportPage.jsx'));
+const DestinationsPage = page(() => import('./pages/services/DestinationsPage.jsx'));
 
 /**
  * What sits at "/".
@@ -106,8 +131,10 @@ function RootRoute() {
   );
 }
 
+// Each page is downloaded the first time it is opened, not all of them up front.
 export default function App() {
   return (
+    <Suspense fallback={<PageLoading />}>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       {/* Self-serve: an agency creating its own company by paying for a plan. */}
@@ -252,5 +279,6 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }
