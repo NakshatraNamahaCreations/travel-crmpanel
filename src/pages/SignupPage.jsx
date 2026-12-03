@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Compass, ArrowLeft, Loader2, Check, ShieldCheck, Eye, EyeOff, Zap } from 'lucide-react';
+import { Compass, ArrowLeft, Loader2, Check, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { publicApi } from '../api/public.js';
 import { setToken } from '../api/client.js';
@@ -76,17 +76,10 @@ export default function SignupPage() {
       return toast.error('Online payment is not switched on yet — please contact us and we will set your company up.');
     }
 
-    setBusy(demoMode ? 'Creating your company…' : 'Starting payment…');
+    setBusy('Starting payment…');
     try {
       // The server prices the order from the plan; nothing about the amount is sent from here.
       const order = await publicApi.startSignup({ ...f, companyName: f.companyName.trim(), planId });
-
-      // Demo mode: no checkout, no payment. The server decides this, not the browser — asking
-      // for a demo completion against a real order is refused there.
-      if (order.mode === 'demo') {
-        await enterApp(await publicApi.completeDemo(order.orderId));
-        return;
-      }
 
       const Razorpay = await loadCheckout();
       setBusy('');
@@ -129,9 +122,6 @@ export default function SignupPage() {
   // not as "this is not available".
   const disabled = !!busy;
   const signupOff = config?.enabled === false;
-  // Demo: the company is created without any payment. The server decides this; the page
-  // only has to say so plainly, so nobody mistakes a demo signup for a paid one.
-  const demoMode = config?.mode === 'demo';
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -159,17 +149,6 @@ export default function SignupPage() {
         {/* The form is shown either way. Hiding it when payments are not configured yet left a
             page with nothing on it, and a visitor could not even see what signing up involves;
             the one thing that cannot work is saying so where it is about to be pressed. */}
-        {demoMode && (
-          <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-violet-200 bg-violet-50 p-4">
-            <Zap size={16} className="mt-px shrink-0 text-violet-600" />
-            <p className="text-[13.5px] leading-6 text-violet-900">
-              <b className="font-semibold">Demo mode.</b> No payment is taken and nothing is
-              charged — the company is created straight away so you can try it. Real payment
-              is switched on separately.
-            </p>
-          </div>
-        )}
-
         {signupOff && (
           <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4">
             <ShieldCheck size={16} className="mt-px shrink-0 text-amber-600" />
@@ -250,12 +229,10 @@ export default function SignupPage() {
             )}
 
             <button type="submit" disabled={disabled} className="btn-primary mt-7 w-full justify-center py-3 text-sm">
-              {busy ? <><Loader2 size={15} className="animate-spin" /> {busy}</> : demoMode ? 'Create company (demo — no payment)' : plan ? `Pay ${inr(plan.price)} and create company` : 'Continue'}
+              {busy ? <><Loader2 size={15} className="animate-spin" /> {busy}</> : plan ? `Pay ${inr(plan.price)} and create company` : 'Continue'}
             </button>
             <p className="mt-2.5 text-center text-[12px] text-slate-400">
-              {demoMode
-                ? 'Demo mode — your company is created immediately, with nothing charged.'
-                : 'You will be taken to Razorpay to pay. Nothing is created until the payment succeeds.'}
+              You will be taken to Razorpay to pay. Nothing is created until the payment succeeds.
             </p>
           </form>
 

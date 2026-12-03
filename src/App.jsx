@@ -34,6 +34,10 @@ import LeadAssignmentPage from './pages/leads/LeadAssignmentPage.jsx';
 import TrackingLinksPage from './pages/leads/TrackingLinksPage.jsx';
 import LeadCapturePage from './pages/leads/LeadCapturePage.jsx';
 import LeadSetupPage from './pages/leads/LeadSetupPage.jsx';
+import IntegrationsPage from './pages/leads/IntegrationsPage.jsx';
+import NewIntegrationPage from './pages/leads/NewIntegrationPage.jsx';
+import IntegrationDetailPage from './pages/leads/IntegrationDetailPage.jsx';
+import CreateIntegrationPage from './pages/leads/CreateIntegrationPage.jsx';
 import OperationsReportPage from './pages/reports/OperationsReportPage.jsx';
 import BookingsListPage from './pages/bookings/BookingsListPage.jsx';
 import BookingDetailPage from './pages/bookings/BookingDetailPage.jsx';
@@ -182,6 +186,10 @@ export default function App() {
         <Route path="/leads/tracking-links" element={<TrackingLinksPage />} />
         <Route path="/leads/capture" element={<ProtectedRoute roles={['admin', 'manager']}><LeadCapturePage /></ProtectedRoute>} />
         <Route path="/leads/setup" element={<ProtectedRoute roles={['admin', 'manager']}><LeadSetupPage /></ProtectedRoute>} />
+        <Route path="/leads/integrations" element={<ProtectedRoute roles={['admin', 'manager']}><IntegrationsPage /></ProtectedRoute>} />
+        <Route path="/leads/integrations/new" element={<ProtectedRoute roles={['admin', 'manager']}><NewIntegrationPage /></ProtectedRoute>} />
+        <Route path="/leads/integrations/:kind/new" element={<ProtectedRoute roles={['admin', 'manager']}><CreateIntegrationPage /></ProtectedRoute>} />
+        <Route path="/leads/integrations/:id" element={<ProtectedRoute roles={['admin', 'manager']}><IntegrationDetailPage /></ProtectedRoute>} />
 
         {/* Accounting menu — Module 7 */}
         <Route path="/accounting/payments" element={<PaymentsLedgerPage direction="incoming" />} />

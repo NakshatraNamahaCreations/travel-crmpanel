@@ -119,6 +119,22 @@ export const TEMPLATE_SOURCES = [
   { key: 'invoice_link', group: 'Links', label: 'GST invoice link', resolve: ({ links }) => links?.invoice_link || links?.invoice || '' },
   { key: 'document_link', group: 'Links', label: 'Travel documents link', resolve: ({ links }) => links?.document_link || links?.documents || '' },
   { key: 'payment_link', group: 'Links', label: 'Payment link', resolve: ({ links }) => links?.payment_link || links?.payment || '' },
+  // Mirrors the server's payment_details: a payment link, else the first bank account from the
+  // Org Profile, else the company phone.
+  { key: 'payment_details', group: 'Money', label: 'How to pay (bank details / link)', resolve: ({ links, org }) => {
+    if (links?.payment_link) return links.payment_link;
+    const bank = (org?.bankAccounts || []).find((b) => b?.accNo);
+    if (bank) {
+      return [
+        bank.holder && `A/C Name: ${bank.holder}`,
+        bank.bank && `Bank: ${bank.bank}${bank.branch ? `, ${bank.branch}` : ''}`,
+        `A/C No: ${bank.accNo}`,
+        bank.ifsc && `IFSC: ${bank.ifsc}`,
+      ].filter(Boolean).join('\n');
+    }
+    const phone = org?.supportPhones?.[0];
+    return phone ? `Please call us on ${phone} for payment details.` : '';
+  } },
   { key: 'review_link', group: 'Links', label: 'Review link', resolve: ({ links, org }) =>
     links?.review_link || links?.review || company.whyUs?.reviewLinks?.[0]?.url || org?.website || company.website || '' },
 ];

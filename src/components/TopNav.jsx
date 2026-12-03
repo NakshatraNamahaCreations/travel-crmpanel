@@ -23,6 +23,7 @@ const GROUPS = [
     label: 'Leads', icon: Megaphone, side: 'left', modules: ['leads'], items: [
       { label: 'Lead Sources', to: '/leads/sources' },
       { label: 'Auto Assignment', to: '/leads/assignment' },
+      { label: 'Integrations', to: '/leads/integrations', roles: ['admin', 'manager'] },
       { label: 'Tracking Links', to: '/leads/tracking-links' },
       { label: 'UTM Capture', to: '/leads/capture' },
       { label: 'Setup', to: '/leads/setup' },
@@ -108,7 +109,7 @@ export default function TopNav() {
   const visible = GROUPS
     // Drop items whose module the plan doesn't include (Services spans three),
     // then drop any group left with nothing to show.
-    .map((g) => (g.modules ? { ...g, items: g.items.filter((i) => hasModule(moduleForPath(i.to) ?? g.modules[0])) } : g))
+    .map((g) => (g.modules ? { ...g, items: g.items.filter((i) => hasModule(moduleForPath(i.to) ?? g.modules[0]) && (!i.roles || hasRole(...i.roles))) } : g))
     .filter((g) => !g.roles || hasRole(...g.roles))
     .filter((g) => g.items.length > 0);
   const leftGroups = visible.filter((g) => g.side === 'left');

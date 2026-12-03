@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { Compass, Mail, Lock, ArrowRight, Star, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../store/AuthContext.jsx';
 import { authApi } from '../api/auth.js';
+import { isOwnerArea } from '../api/client.js';
 
 const SLIDES = [
   {
@@ -52,6 +53,14 @@ export default function LoginPage() {
   const navigate  = useNavigate();
   const location  = useLocation();
   const from      = location.state?.from?.pathname || '/';
+  // Where an account lands after signing in. The remembered page is only honoured when it
+  // belongs to that account's area: a company user who signs in on the owner login (e.g. right
+  // after the owner logged out of /owner/companies) must go to the CRM, not to an owner page
+  // they can never open — and the owner never lands inside the tenant app.
+  const destinationFor = (u) => {
+    if (u?.role === 'owner') return isOwnerArea(from) && from !== '/owner/login' ? from : '/owner/companies';
+    return isOwnerArea(from) || from === '/login' ? '/' : from;
+  };
   const lockoutMsg = LOCKOUT_MESSAGES[new URLSearchParams(location.search).get('reason')];
 
   /* Auto-advance slides every 5 s */
@@ -68,7 +77,7 @@ export default function LoginPage() {
   // Already signed in to THIS area — send them on. /owner/login reads the owner session, so an
   // agent signed in on another tab does not bounce the owner form back into the CRM.
   if (!loading && isAuthenticated) {
-    return <Navigate to={user?.role === 'owner' ? '/owner/companies' : from} replace />;
+    return <Navigate to={destinationFor(user)} replace />;
   }
 
   const handleSubmit = async (e) => {
@@ -78,7 +87,7 @@ export default function LoginPage() {
       const u = await login({ email, password });
       toast.success('Welcome back!');
       // The platform owner lands on the owner panel, never the tenant app.
-      navigate(u?.role === 'owner' ? '/owner/companies' : from, { replace: true });
+      navigate(destinationFor(u), { replace: true });
     } catch (err) {
       toast.error(err.message || 'Login failed');
     } finally {

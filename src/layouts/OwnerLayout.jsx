@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { BarChart3, Building2, CreditCard, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../store/AuthContext.jsx';
 
@@ -11,6 +11,13 @@ const linkCls = ({ isActive }) =>
 // tenant AppLayout/TopNav so owner and tenant UIs can't blend together.
 export default function OwnerLayout() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  // Go straight to the login page with no remembered page, so whoever signs in next starts
+  // from their own home instead of being sent back into the owner panel.
+  const handleLogout = async () => {
+    await logout();
+    navigate('/owner/login', { replace: true });
+  };
   return (
     <div className="flex min-h-screen flex-col bg-surface">
       <header className="bg-slate-900">
@@ -33,7 +40,7 @@ export default function OwnerLayout() {
           <div className="ml-auto flex items-center gap-3">
             <span className="hidden text-xs text-white/60 sm:block">{user?.email}</span>
             <button
-              onClick={logout}
+              onClick={handleLogout}
               className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white"
             >
               <LogOut size={15} /> Logout
