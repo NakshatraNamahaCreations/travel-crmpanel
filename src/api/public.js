@@ -10,4 +10,6 @@ export const publicApi = {
   startSignup: (payload) => api.post('/public/signup/order', payload).then((r) => r.data.data),
   /** Hand back what Razorpay returned; the company is created only if it verifies. */
   verifySignup: (payload) => api.post('/public/signup/verify', payload).then((r) => r.data.data),
+  /** Has the company for this payment order been created yet? */
+  signupStatus: (orderId) => api.get(`/public/signup/status/${encodeURIComponent(orderId)}`).then((r) => r.data.data),
 };

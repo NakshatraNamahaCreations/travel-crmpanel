@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Compass, ArrowLeft, Loader2, Check, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -29,7 +29,7 @@ const loadCheckout = () => new Promise((resolve, reject) => {
  */
 export default function SignupPage() {
   const [params] = useSearchParams();
-  const navigate = useNavigate();
+
   const [f, setF] = useState({ companyName: '', adminName: '', adminEmail: '', password: '' });
   // Only what the visitor has actively clicked. The plan shown is worked out below, during
   // render, so the first paint already prices the button — an effect that filled this in
@@ -58,9 +58,36 @@ export default function SignupPage() {
     // "did that not work?".
     setToken(res.token, res.user?.role);
     toast.success(`${res.organization.name} is ready`);
-    navigate('/', { replace: true });
-    // The app reads the session once, at boot, so a full load is the simplest way in.
-    window.location.reload();
+    // The app reads the session once, at boot, so a full load of the dashboard is the simplest
+    // way in.
+    window.location.replace('/');
+  };
+
+  /**
+   * The payment went through but the server's reply did not come back cleanly (slow network,
+   * timeout, a restart). The company is still created — by this request or by Razorpay's
+   * webhook — so wait for it instead of showing an error, then send them to sign in.
+   */
+  const waitThenSignIn = async (orderId, firstError) => {
+    setBusy('Payment received — setting up your company…');
+    const until = Date.now() + 90_000;
+    while (Date.now() < until) {
+      try {
+        const s = await publicApi.signupStatus(orderId);
+        if (s?.ready) {
+          toast.success(`${s.companyName || 'Your company'} is ready — sign in with the email and password you just chose.`, { duration: 8000 });
+          window.location.replace('/login');
+          return;
+        }
+        if (s?.status === 'failed') break;
+      } catch { /* keep waiting */ }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    setBusy('');
+    toast.error(
+      `Your payment was received, but the company is not ready yet${firstError?.message ? ` (${firstError.message})` : ''}. Please try signing in in a few minutes, or contact support with payment ID ${orderId}.`,
+      { duration: 15000 }
+    );
   };
 
   const submit = async (e) => {
@@ -95,14 +122,16 @@ export default function SignupPage() {
         theme: { color: '#1566d6' },
         handler: async (r) => {
           setBusy('Setting up your company…');
+          let res;
           try {
-            await enterApp(await publicApi.verifySignup(r));
+            res = await publicApi.verifySignup(r);
           } catch (err) {
-            setBusy('');
-            // The money is taken and the webhook will still finish the job — say so rather
+            // The money is taken and the webhook will still finish the job — wait for it rather
             // than implying the payment failed.
-            toast.error(err.message || 'Payment went through but setup is taking a moment. Try signing in shortly.');
+            await waitThenSignIn(order.orderId, err);
+            return;
           }
+          await enterApp(res);
         },
         modal: { ondismiss: () => setBusy('') },
       });
