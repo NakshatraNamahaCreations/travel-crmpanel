@@ -279,6 +279,24 @@ function LeadsTab({ it }) {
   );
 }
 
+function Help({ items }) {
+  return (
+    <li>
+      <details className="rounded-lg border border-slate-200 px-3 py-2 text-[13px]">
+        <summary className="cursor-pointer font-semibold text-slate-700">Something not working? Common problems</summary>
+        <dl className="mt-2 divide-y divide-slate-100">
+          {items.map(([q, a]) => (
+            <div key={q} className="py-2">
+              <dt className="font-medium text-slate-900">{q}</dt>
+              <dd className="mt-0.5 text-slate-600">{a}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </li>
+  );
+}
+
 /* ── Setup tab, per type ─────────────────────────────────────────────────── */
 
 function GoogleSetup({ it }) {
@@ -298,6 +316,15 @@ function GoogleSetup({ it }) {
         <p>Click <b>Send test data</b> in Google Ads. A “test lead received” entry appears in the <b>Activity</b> tab within a few seconds. Test leads are not turned into trips.</p>
         <p>Save the form. From then on every lead appears in the <b>Leads</b> tab and as a new trip with source <b>Google Ads</b>, including custom questions (destination, travel date, travellers…).</p>
       </Step>
+      <li className="rounded-lg border border-brand-100 bg-brand-50/60 px-3 py-2 text-[13px] text-slate-700">
+        <b>Good to know:</b> repeat steps 1–4 for every lead form (the same URL and Key work for all). Google only sends new leads —
+        download older ones from Google Ads as CSV. While this integration is paused, incoming leads are ignored.
+      </li>
+      <Help items={[
+        ['"Send test data" fails in Google Ads', 'Copy the Webhook URL and Key again from above and check there are no extra spaces.'],
+        ['Test works but real leads don’t come', 'Make sure this integration is not Paused, and that you clicked Save on the lead form in Google Ads.'],
+        ['Leads come from one form but not another', 'The other form has no webhook yet — repeat steps 1–4 for it.'],
+      ]} />
     </ol>
   );
 }
@@ -374,12 +401,19 @@ function MetaSetup({ it, canEdit }) {
 
       <Step n={2} title="Allow the CRM to sign in to your app">
         <p>
-          In your Meta app, add the product <b>Facebook Login for Business</b> (or <b>Facebook Login</b>). Open its <b>Settings</b> and paste this
-          URL into <b>Valid OAuth Redirect URIs</b>, then save.
+          In your Meta app click <b>Add product</b> › <b>Facebook Login for Business</b> (or <b>Facebook Login</b>) › <b>Settings</b>.
+          Turn ON <b>Client OAuth login</b>, <b>Web OAuth login</b> and <b>Enforce HTTPS</b>, paste this URL into
+          <b> Valid OAuth Redirect URIs</b>, then click <b>Save changes</b>.
         </p>
         <CopyField label="Valid OAuth Redirect URI" value={m.redirectUri} />
         <details className="rounded-lg border border-slate-200 px-3 py-2">
-          <summary className="cursor-pointer text-[12px] font-semibold text-slate-700">Advanced: Login configuration ID (only if Meta asks for one)</summary>
+          <summary className="cursor-pointer text-[12px] font-semibold text-slate-700">Advanced: Login configuration ID (only if Facebook shows "Invalid scopes")</summary>
+          <p className="mt-2">
+            In the app go to <b>Facebook Login for Business › Configurations › Create configuration</b>. Choose variation <b>General</b>,
+            token type <b>User</b>, and tick: <code>leads_retrieval</code>, <code>pages_show_list</code>, <code>pages_manage_metadata</code>,{' '}
+            <code>pages_read_engagement</code>, <code>pages_manage_ads</code>, <code>ads_management</code>, <code>business_management</code>.
+            Copy its <b>Configuration ID</b>, paste it below, save, and connect again.
+          </p>
           <div className="mt-2 flex gap-2">
             <input className="input" value={creds.loginConfigId} onChange={(e) => setCreds({ ...creds, loginConfigId: e.target.value.trim() })} placeholder="Facebook Login for Business › Configurations › ID" disabled={!canEdit} />
             <button type="button" className="btn-secondary" disabled={!canEdit || saveMut.isPending} onClick={() => saveMut.mutate()}>Save</button>
@@ -472,6 +506,14 @@ function MetaSetup({ it, canEdit }) {
           </button>
         </div>
       </Step>
+
+      <Help items={[
+        ['"Can’t load URL" or "domain not included" when connecting', 'In App settings › Basic check App Domains and the Website Site URL, and in Facebook Login settings the Redirect URI (step 2). Copy them exactly.'],
+        ['"Invalid scopes" when connecting', 'Create a Login configuration — see "Advanced" in step 2.'],
+        ['Page connected but no leads arrive', 'In business.facebook.com › Settings › Integrations › Leads access, give your app access to the Page. Then click "Refresh pages & webhook".'],
+        ['A Page is missing from the list', 'Click "Reconnect with Facebook" and tick that Page on the Facebook screen. You must be an admin of the Page.'],
+        ['Leads stopped after some time', 'The Facebook login expired (password changed or app removed). Click "Reconnect with Facebook".'],
+      ]} />
     </ol>
   );
 }

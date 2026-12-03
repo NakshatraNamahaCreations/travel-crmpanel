@@ -9,6 +9,13 @@ import { PageBar } from './NewIntegrationPage.jsx';
 
 const errText = (e) => e?.response?.data?.message || e?.message || 'Something went wrong';
 
+// Hostnames the company enters in its Meta app (App Domains / Site URL).
+const panelOrigin = window.location.origin;
+const panelHost = window.location.hostname;
+const apiHost = (() => {
+  try { return new URL(import.meta.env.VITE_API_URL, window.location.origin).hostname; } catch { return panelHost; }
+})();
+
 const Hl = ({ children }) => <span className="rounded bg-amber-100 px-1 py-0.5 text-slate-900">{children}</span>;
 
 function Field({ label, hint, children }) {
@@ -40,6 +47,13 @@ function GoogleAbout() {
           >
             Checkout official docs on Google Ads Lead Form and how to set them up <ExternalLink className="h-4 w-4" />
           </a>
+          <p className="mt-4 text-[13px] font-semibold text-slate-900">How it works</p>
+          <ol className="mt-1.5 list-decimal space-y-1.5 pl-5 text-[13px] leading-relaxed text-slate-700">
+            <li>Give this integration a name and click <b>Save Details</b>. You don't need any app or key from Google.</li>
+            <li>The next screen shows a <Hl>Webhook URL</Hl> and a <Hl>Key</Hl>.</li>
+            <li>In Google Ads open your campaign › <b>Assets › Lead forms</b> › edit the form › <b>Lead delivery › Webhook integration</b>, and paste both.</li>
+            <li>Click <b>Send test data</b>, then <b>Save</b> the form. New leads now come into the CRM by themselves.</li>
+          </ol>
         </div>
       </div>
       <div className="mt-7 flex gap-3.5 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900">
@@ -67,18 +81,35 @@ function MetaAppDetails({ form, set }) {
           <MetaMark className="h-12 w-12" />
           <h2 className="text-h2 text-slate-900">Meta App Details</h2>
         </div>
-        <p className="mt-2 text-[13px] text-slate-700">Follow these instructions to create a new Meta App</p>
-        <ol className="mt-3 list-decimal space-y-2.5 pl-5 text-[13px] text-slate-700">
+        <p className="mt-2 text-[13px] text-slate-700">Do these steps once in your Meta (Facebook) account:</p>
+        <ol className="mt-3 list-decimal space-y-2.5 pl-5 text-[13px] leading-relaxed text-slate-700">
           <li>
-            Visit the{' '}
+            Open{' '}
             <a className="text-brand-700 hover:underline" href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer">
-              Meta / Facebook Developers
+              developers.facebook.com
             </a>{' '}
-            page.
+            and click <Hl>Get Started</Hl> to register as a developer with the Facebook account that manages your Page.
           </li>
-          <li>Click on <Hl>Create App</Hl>. Select <b>Other</b> from use case and click <Hl>Next</Hl>.</li>
-          <li>Now select <b>Business</b> for the app type and click <Hl>Next</Hl>.</li>
-          <li>Next, provide a Name, Email and select a Business Account and save.</li>
+          <li>
+            If you don't have a business portfolio yet, create one at{' '}
+            <a className="text-brand-700 hover:underline" href="https://business.facebook.com/overview" target="_blank" rel="noreferrer">
+              business.facebook.com
+            </a>
+            . Then go to <b>Settings › Accounts › Pages</b> and add your Facebook Page (and Instagram account, if you run Instagram ads).
+          </li>
+          <li>Back on developers.facebook.com, click <Hl>Create App</Hl>. Select <b>Other</b> as the use case and click <Hl>Next</Hl>.</li>
+          <li>Select <b>Business</b> as the app type, give it a name (e.g. "My Company CRM"), choose your business portfolio and create it.</li>
+          <li>
+            In the app open <b>App settings › Basic</b> and fill in:
+            <ul className="mt-1.5 list-disc space-y-1 pl-5">
+              <li><b>App Domains:</b> <Hl>{panelHost}</Hl> and <Hl>{apiHost}</Hl></li>
+              <li><b>Privacy Policy URL:</b> your website's privacy policy page</li>
+              <li>At the bottom click <b>Add platform › Website</b> and enter Site URL <Hl>{panelOrigin}/</Hl></li>
+            </ul>
+            Click <Hl>Save changes</Hl>.
+          </li>
+          <li>On the same page copy the <Hl>App ID</Hl>. Next to <b>App Secret</b> click <b>Show</b> and copy it. Keep the secret private.</li>
+          <li>Paste both here and click <b>Save Details</b>. The next screen shows the last steps (Facebook Login and connecting your Pages).</li>
         </ol>
       </div>
       <div className="space-y-5">
