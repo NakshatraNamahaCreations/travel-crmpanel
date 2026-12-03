@@ -178,6 +178,10 @@ export default function QuotationTemplatePage() {
       terms: (q.terms || []).map((s) => ({ ...s, _key: s._id || uid(), items: s.items || [] })),
       bookingTerms: q.bookingTerms || '',
       termsCustomised: Array.isArray(q.terms),
+      // Sections & style: every section on unless switched off.
+      sections: { ...(q.sections || {}) },
+      font: q.font || 'default',
+      flow: q.flow || 'pages',
     };
     setDraft(seeded);
     setBaseline(JSON.stringify(seeded));
@@ -271,6 +275,9 @@ export default function QuotationTemplatePage() {
           ? { terms: draft.terms.map(({ _key, ...s }, i) => ({ ...s, order: i })) }
           : {}),
         bookingTerms: draft.bookingTerms,
+        sections: draft.sections,
+        font: draft.font,
+        flow: draft.flow,
   });
 
   const loadDefaultTerms = () => {
@@ -363,8 +370,7 @@ export default function QuotationTemplatePage() {
           ))}
         </div>
 
-        {draft.template === 'modern' && (
-          <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+        <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
             <label className="block">
               <span className="label">Cover tagline <span className="label-optional">optional</span></span>
               <input
@@ -374,9 +380,9 @@ export default function QuotationTemplatePage() {
                 disabled={!canEdit}
                 onChange={(e) => set({ tagline: e.target.value })}
               />
-              <span className="mt-1 block text-[11.5px] text-slate-500">Printed under the destination name on the cover.</span>
+              <span className="mt-1 block text-[11.5px] text-slate-500">Printed on the cover, under the destination name.</span>
             </label>
-            <div>
+            {draft.template === 'modern' && <div>
               <span className="label">Watermark <span className="label-optional">optional</span></span>
               <input
                 className="input"
@@ -397,9 +403,75 @@ export default function QuotationTemplatePage() {
               <span className="mt-1 block text-[11.5px] text-slate-500">
                 Faint repeating text behind each page. Leave empty to use your company name.
               </span>
+            </div>}
+        </div>
+      </div>
+
+      {/* ── Sections & style ─────────────────────────────────────────── */}
+      <div className="card mt-5">
+        <div className="mb-3">
+          <h2 className="text-[15px] font-semibold text-slate-900">Sections &amp; style</h2>
+          <p className="text-[12px] text-slate-500">
+            Choose what your quotation contains and how it reads. Applies to every layout; switch a part off and it
+            is left out of the PDF completely.
+          </p>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(defaults?.sections || []).map((sec) => {
+            const checked = draft.sections?.[sec.key] !== false;
+            return (
+              <label key={sec.key} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition',
+                checked ? 'border-sky-200 bg-sky-50/40' : 'border-slate-200 bg-white')}>
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={checked}
+                  disabled={!canEdit}
+                  onChange={(e) => set({ sections: { ...draft.sections, [sec.key]: e.target.checked } })}
+                />
+                <span className="min-w-0">
+                  <b className="block text-[13px] font-semibold text-slate-900">{sec.label}</b>
+                  <span className="block text-[11.5px] text-slate-500">{sec.hint}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="label">Font</span>
+            <select className="input" value={draft.font} disabled={!canEdit} onChange={(e) => set({ font: e.target.value })}>
+              {(defaults?.fonts || [{ key: 'default', label: "Layout's own font" }]).map((f) => (
+                <option key={f.key} value={f.key}>{f.label}</option>
+              ))}
+            </select>
+            <span className="mt-1 block text-[11.5px] text-slate-500">Used for all text in the document.</span>
+          </label>
+          <div>
+            <span className="label">Pages</span>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                ['pages', 'Section per page', 'Each part starts on a new page. Neat for longer trips.'],
+                ['compact', 'Compact', 'Parts follow on. Fewer pages, no half-empty ones.'],
+              ].map(([key, label, hint]) => (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => set({ flow: key })}
+                  aria-pressed={draft.flow === key}
+                  className={cn('rounded-lg border px-3 py-2 text-left transition',
+                    draft.flow === key ? 'border-sky-400 bg-sky-50/50 ring-2 ring-sky-200' : 'border-slate-200 hover:border-slate-300')}
+                >
+                  <b className="block text-[12.5px] font-semibold text-slate-900">{label}</b>
+                  <span className="block text-[11px] text-slate-500">{hint}</span>
+                </button>
+              ))}
             </div>
           </div>
-        )}
+        </div>
       </div>
 
       {/* ── 2. Destination banners ─────────────────────────────────────── */}

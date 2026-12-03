@@ -20,6 +20,8 @@ export const quotesApi = {
   pdfHtml: (id) => api.get(`/quotes/${id}/pdf`, { params: { format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
   // The quotation document for an unsaved quote (the form's current state) — live preview.
   previewHtml: (payload) => api.post('/quotes/preview', payload, { responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
+  // The same preview as the real PDF, so it shows the actual pages and page breaks.
+  previewPdf: (payload) => api.post('/quotes/preview', payload, { params: { format: 'pdf' }, responseType: 'blob' }).then((r) => r.data),
   voucherHtml: (id, params) => api.get(`/quotes/${id}/voucher`, { params: { ...params, format: 'html' }, responseType: 'text' }).then((r) => r.data),
   voucherPdf: (id, params) => pdfOrPrintable(
     () => api.get(`/quotes/${id}/voucher`, { params, responseType: 'blob' }),
