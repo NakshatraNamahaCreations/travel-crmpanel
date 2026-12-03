@@ -4,7 +4,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Irshad Travels blue — primary brand
+        // HarborOne Travel blue — primary brand
         brand: {
           50: '#eef4ff',
           100: '#d8e6ff',

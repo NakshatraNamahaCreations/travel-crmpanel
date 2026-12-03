@@ -211,7 +211,7 @@ export default function Navbar() {
             <Compass size={20} />
           </span>
           <span className="hidden leading-tight sm:block">
-            <span className="block text-[15px] font-bold tracking-tight text-white">Irshad Travels</span>
+            <span className="block text-[15px] font-bold tracking-tight text-white">HarborOne Travel</span>
             <span className="block text-xs font-medium uppercase tracking-wide text-brand-100/80">Trip CRM</span>
           </span>
         </Link>

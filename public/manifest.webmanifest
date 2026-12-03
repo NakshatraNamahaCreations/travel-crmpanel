@@ -1,7 +1,7 @@
 {
-  "name": "Irshad Travels · Trip CRM",
-  "short_name": "Travel CRM",
-  "description": "Trips, quotes, bookings and accounting for Irshad Travels.",
+  "name": "HarborOne Travel · Trip CRM",
+  "short_name": "HarborOne Travel",
+  "description": "Trips, quotes, bookings and accounting for HarborOne Travel.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
