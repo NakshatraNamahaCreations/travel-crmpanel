@@ -1,4 +1,4 @@
-import { openDocument, saveDocument } from '../../lib/pdfFallback.js';
+import { openDocument, saveDocument, tripRef } from '../../lib/pdfFallback.js';
 import { useState, useRef, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -83,7 +83,7 @@ function QuoteMenu({ quote }) {
     setBusy(true);
     try {
       const blob = await quotesApi.pdf(quote._id);
-      saveDocument(blob, `Quotation-${quote.quoteNumber || quote._id}.pdf`);
+      saveDocument(blob, `${tripRef(quote.query) || `Quote-${quote.quoteNumber}`}-Quotation.pdf`);
       setOpen(false);
     } catch { toast.error('Could not generate the PDF'); }
     finally { setBusy(false); }

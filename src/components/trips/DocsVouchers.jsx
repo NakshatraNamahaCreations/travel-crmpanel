@@ -1,6 +1,6 @@
-import { openDocument } from '../../lib/pdfFallback.js';
+import { openDocument, tripRef } from '../../lib/pdfFallback.js';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Copy as CopyIcon, FileText, FileDown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { quotesApi } from '../../api/quotes.js';
@@ -53,7 +53,10 @@ export default function DocsVouchers({ queryId, quotes }) {
           ? `There are pending bookings for this Trip. Please book all services before sharing.`
           : null;
 
-  const fileBase = `TRIP-ID-${accepted?.quoteNumber || ''}-${type.toUpperCase()}-VOUCHER`;
+  // Named after the trip's reference ID (GA002-Voucher.doc); the trip page has it cached.
+  const trip = useQueryClient().getQueryData(['query', queryId]);
+  const VOUCHER_NAME = { trip: 'Voucher', hotels: 'Hotel-Vouchers', activity: 'Activity-Vouchers' };
+  const fileBase = `${tripRef(trip) || `Quote-${accepted?.quoteNumber || ''}`}-${VOUCHER_NAME[type] || 'Voucher'}`;
 
   const doCopy = async () => {
     if (!html) return;

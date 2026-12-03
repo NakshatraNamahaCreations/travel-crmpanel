@@ -1,4 +1,4 @@
-import { saveDocument } from '../../lib/pdfFallback.js';
+import { saveDocument, tripRef } from '../../lib/pdfFallback.js';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -83,6 +83,8 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
   const phone = guest.phones?.[0];
   const waNum = phone ? `${phone.countryCode || '91'}${phone.number || ''}`.replace(/\D/g, '') : '';
   const num = q?.quoteNumber || q?.query?.queryNumber || '';
+  // Files are named after the trip's reference ID: GA002-Quotation.pdf
+  const ref = tripRef(q?.query) || `Quote-${num}`;
 
   // Can this actually be delivered from here, or does it have to go through the agent's own
   // WhatsApp app? Both facts matter: a linked gateway is no use without a number to send to.
@@ -127,7 +129,7 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
     try {
       setPdfBusy(true);
       const blob = await quotesApi.pdf(quoteId);
-      downloadBlob(blob, `Package-${num}.pdf`);
+      downloadBlob(blob, `${ref}-Quotation.pdf`);
     } catch (e) {
       toast.error(e.message || 'Could not generate PDF');
     } finally {
@@ -231,7 +233,7 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
               <Toggle checked={em.attachPdf} onChange={(v) => setEm((s) => ({ ...s, attachPdf: v }))} label="PDF" />
               <div className="ml-auto flex gap-2">
                 <button onClick={() => copyRichHtml(emailHtml)} className="btn-secondary text-xs"><Copy size={13} /> Copy</button>
-                <button onClick={() => downloadBlob(new Blob([emailHtmlToWordDoc(emailHtml)], { type: 'application/msword' }), `Package-${num}.doc`)} className="btn-secondary text-xs">
+                <button onClick={() => downloadBlob(new Blob([emailHtmlToWordDoc(emailHtml)], { type: 'application/msword' }), `${ref}-Quotation.doc`)} className="btn-secondary text-xs">
                   <Download size={13} /> Word
                 </button>
               </div>

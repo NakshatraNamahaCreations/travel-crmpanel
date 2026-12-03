@@ -7,7 +7,7 @@ export const proformaApi = {
   update: (id, payload) => api.patch(`/proforma-invoices/${id}`, payload).then((r) => r.data.data),
   remove: (id) => api.delete(`/proforma-invoices/${id}`).then((r) => r.data.data),
   pdf: (id) => pdfOrPrintable(
-    () => api.get(`/proforma-invoices/${id}/pdf`, { responseType: 'blob' }).then((r) => r.data),
-    () => api.get(`/proforma-invoices/${id}/pdf`, { params: { format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
+    () => api.get(`/proforma-invoices/${id}/pdf`, { responseType: 'blob' }),
+    () => api.get(`/proforma-invoices/${id}/pdf`, { params: { format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }),
   ),
 };

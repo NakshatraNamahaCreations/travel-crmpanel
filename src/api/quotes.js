@@ -13,8 +13,8 @@ export const quotesApi = {
   remove: (id) => api.delete(`/quotes/${id}`).then((r) => r.data.data),
   // PDF from the server; if it cannot make one, the same document opened to print (see pdfFallback).
   pdf: (id) => pdfOrPrintable(
-    () => api.get(`/quotes/${id}/pdf`, { responseType: 'blob' }).then((r) => r.data),
-    () => quotesApi.pdfHtml(id),
+    () => api.get(`/quotes/${id}/pdf`, { responseType: 'blob' }),
+    () => api.get(`/quotes/${id}/pdf`, { params: { format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }),
   ),
   // Same document as the PDF, as raw HTML — powers the on-screen preview.
   pdfHtml: (id) => api.get(`/quotes/${id}/pdf`, { params: { format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
@@ -22,8 +22,8 @@ export const quotesApi = {
   previewHtml: (payload) => api.post('/quotes/preview', payload, { responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
   voucherHtml: (id, params) => api.get(`/quotes/${id}/voucher`, { params: { ...params, format: 'html' }, responseType: 'text' }).then((r) => r.data),
   voucherPdf: (id, params) => pdfOrPrintable(
-    () => api.get(`/quotes/${id}/voucher`, { params, responseType: 'blob' }).then((r) => r.data),
-    () => quotesApi.voucherHtml(id, params),
+    () => api.get(`/quotes/${id}/voucher`, { params, responseType: 'blob' }),
+    () => api.get(`/quotes/${id}/voucher`, { params: { ...params, format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }),
   ),
   email: (id, email) => api.post(`/quotes/${id}/email`, email ? { email } : {}).then((r) => r.data.data),
   shareEmail: (id, payload) => api.post(`/quotes/${id}/share-email`, payload).then((r) => r.data.data),

@@ -10,8 +10,8 @@ export const installmentsApi = {
   editPayment: (id, payload) => api.patch(`/installments/${id}/payment`, payload).then((r) => r.data.data),
   undoPayment: (id) => api.delete(`/installments/${id}/payment`).then((r) => r.data.data),
   receipt: (id) => pdfOrPrintable(
-    () => api.get(`/installments/${id}/receipt`, { responseType: 'blob' }).then((r) => r.data),
-    () => api.get(`/installments/${id}/receipt`, { params: { format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
+    () => api.get(`/installments/${id}/receipt`, { responseType: 'blob' }),
+    () => api.get(`/installments/${id}/receipt`, { params: { format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }),
   ),
   sendWhatsAppTemplate: (id, payload) => api.post(`/installments/${id}/whatsapp-template`, payload).then((r) => r.data.data),
   verify: (id) => api.patch(`/installments/${id}/verify`).then((r) => r.data.data),
