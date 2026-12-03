@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, SlidersHorizontal, Plus, RefreshCw, Info, Phone, X, MoreVertical, Tag as TagIcon, Ban, MessageSquarePlus, MessageSquare, UserRound, Mail, CalendarDays, ArrowUpDown } from 'lucide-react';
+import { Search, SlidersHorizontal, Plus, RefreshCw, Info, Phone, X, MoreVertical, Tag as TagIcon, Ban, MessageSquarePlus, MessageSquare, UserRound, Mail, CalendarDays, ArrowUpDown, Download, Upload, FileSpreadsheet, FileText } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import toast from 'react-hot-toast';
 import { queriesApi } from '../../api/queries.js';
@@ -210,14 +210,15 @@ export default function TripsListPage() {
               )}
             </button>
           </div>
-          {can('trips.create') && (
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {can('trips.create') && (
               <Link to="/trips/new" className="btn-primary whitespace-nowrap text-sm">
                 <Plus size={15} /> Add New Query
               </Link>
-              <Link to="/trips/upload" className="btn-secondary whitespace-nowrap text-sm">Upload CSV</Link>
-            </div>
-          )}
+            )}
+            {can('trips.create') && <Link to="/trips/upload" className="btn-secondary whitespace-nowrap text-sm"><Upload size={14} /> Import</Link>}
+            <ExportMenu params={() => ({ status, search: debounced, sort, ...filterParams() })} small />
+          </div>
         </div>
 
         <nav className="flex no-scrollbar overflow-x-auto lg:block">
@@ -265,7 +266,8 @@ export default function TripsListPage() {
               )}
             </button>
           </div>
-          {can('trips.create') && <Link to="/trips/upload" className="btn-secondary whitespace-nowrap">Upload CSV</Link>}
+          <ExportMenu params={() => ({ status, search: debounced, sort, ...filterParams() })} />
+          {can('trips.create') && <Link to="/trips/upload" className="btn-secondary whitespace-nowrap"><Upload size={16} /> Import</Link>}
           {can('trips.create') && (
             <Link to="/trips/new" className="btn-primary whitespace-nowrap">
               <Plus size={16} /> Add New Query
@@ -754,5 +756,54 @@ function FiltersPanel({ open, initial, onClose, onApply, onReset }) {
         </div>
       </aside>
     </>
+  );
+}
+
+// Export the leads the list is showing — same tab, search, sort and filters — as CSV or Excel.
+function ExportMenu({ params, small = false }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = () => setOpen(false);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [open]);
+
+  const run = async (fmt) => {
+    setOpen(false); setBusy(true);
+    try {
+      const { blob, filename, rows } = await queriesApi.exportFile(params(), fmt);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      toast.success(`Exported ${rows} lead${rows === 1 ? '' : 's'}`);
+    } catch (e) {
+      toast.error(e.message || 'Export failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="relative" onClick={(e) => e.stopPropagation()}>
+      <button type="button" onClick={() => setOpen((v) => !v)} disabled={busy}
+        className={cn('btn-secondary whitespace-nowrap', small && 'text-sm')} title="Download the leads in this list">
+        {busy ? <RefreshCw size={small ? 14 : 16} className="animate-spin" /> : <Download size={small ? 14 : 16} />} Export
+      </button>
+      {open && (
+        <div className="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-lg">
+          <button type="button" onClick={() => run('xlsx')} className="flex w-full items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50">
+            <FileSpreadsheet size={15} className="text-green-600" /> Excel (.xlsx)
+          </button>
+          <button type="button" onClick={() => run('csv')} className="flex w-full items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50">
+            <FileText size={15} className="text-slate-500" /> CSV (.csv)
+          </button>
+          <p className="border-t border-slate-100 px-3 py-1.5 text-[11px] text-slate-400">Uses the current tab, search and filters.</p>
+        </div>
+      )}
+    </div>
   );
 }

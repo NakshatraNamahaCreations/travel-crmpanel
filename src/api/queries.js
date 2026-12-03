@@ -2,6 +2,14 @@ import { api } from './client.js';
 
 export const queriesApi = {
   list: (params) => api.get('/queries', { params }).then((r) => r.data),
+  importSample: () => api.get('/queries/import-sample', { responseType: 'blob' })
+    .then((r) => ({ blob: r.data, filename: 'leads-import-sample.xlsx' })),
+  // The leads the list is showing (same filters), as a CSV or Excel file to download.
+  exportFile: async (params, format = 'csv') => {
+    const r = await api.get('/queries/export', { params: { ...params, format }, responseType: 'blob' });
+    const m = /filename="?([^";]+)"?/i.exec(r.headers?.['content-disposition'] || '');
+    return { blob: r.data, filename: m ? m[1] : `Leads.${format}`, rows: Number(r.headers?.['x-total-rows']) || 0 };
+  },
   stats: () => api.get('/queries/stats').then((r) => r.data.data),
   get: (id) => api.get(`/queries/${id}`).then((r) => r.data.data),
   create: (payload) => api.post('/queries', payload).then((r) => r.data.data),

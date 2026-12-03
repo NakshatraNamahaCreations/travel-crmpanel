@@ -33,7 +33,7 @@ export default function UploadQueriesPage() {
 
   const pick = (f) => {
     if (!f) return;
-    if (!/\.(csv|xlsx|xls)$/i.test(f.name)) return toast.error('Please choose a .csv file');
+    if (!/\.(csv|xlsx|xls)$/i.test(f.name)) return toast.error('Please choose a .csv, .xlsx or .xls file');
     setFile(f); setFileError(false); setResult(null);
   };
 
@@ -42,22 +42,34 @@ export default function UploadQueriesPage() {
     mut.mutate();
   };
 
-  const downloadTemplate = () => downloadCsv([COLUMNS, ...SAMPLE_ROWS], 'queries-sample.csv');
+  const downloadTemplate = () => downloadCsv([COLUMNS, ...SAMPLE_ROWS], 'leads-import-sample.csv');
+  const downloadExcelTemplate = async () => {
+    try {
+      const { blob, filename } = await queriesApi.importSample();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (e) {
+      toast.error(e.message || 'Could not download the sample');
+    }
+  };
 
   return (
     <div>
       <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 text-sm">
         <button onClick={() => navigate(-1)} className="text-slate-600 hover:text-slate-900"><ArrowLeft size={18} /></button>
-        <span className="font-semibold text-slate-900">Upload Queries</span>
+        <span className="font-semibold text-slate-900">Import Leads</span>
         <span className="text-slate-400">/</span>
         <Link to="/trips" className="text-slate-500 hover:text-slate-800">Trips</Link>
         <span className="text-slate-400">/</span>
-        <span className="text-slate-500">Upload CSV</span>
+        <span className="text-slate-500">CSV / Excel</span>
       </div>
 
       <div className="px-6 py-7">
         {/* File */}
-        <label className="label">Select a CSV file</label>
+        <label className="label">Select a CSV or Excel file (.csv, .xlsx, .xls)</label>
         <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
           <span className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700">Choose File</span>
           <span className="text-sm text-slate-500">{file ? file.name : 'No file selected'}</span>
@@ -82,7 +94,7 @@ export default function UploadQueriesPage() {
         </div>
 
         <div className="mt-6 flex items-center gap-3 border-t border-slate-200 pt-5">
-          <button onClick={submit} disabled={mut.isPending} className="btn-primary"><UploadCloud size={16} /> {mut.isPending ? 'Uploading…' : 'Upload Queries CSV'}</button>
+          <button onClick={submit} disabled={mut.isPending} className="btn-primary"><UploadCloud size={16} /> {mut.isPending ? 'Importing…' : 'Import Leads'}</button>
           <button onClick={() => navigate('/trips')} className="btn-ghost">Cancel</button>
         </div>
 
@@ -103,9 +115,9 @@ export default function UploadQueriesPage() {
 
         {/* Format docs */}
         <div className="mt-10">
-          <h2 className="heading-h3 text-slate-900">CSV File Format</h2>
+          <h2 className="heading-h3 text-slate-900">File Format (CSV or Excel)</h2>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Follow this format for your CSV. <b>Destination, Start Date (DD-MM-YYYY)</b> and <b>Guest Name</b> are the key columns; the rest are optional.
+            Use these column headings in the first row of your CSV or Excel sheet (only the first sheet is read). A file exported from the Trips list already has them. <b>Destination, Start Date (DD-MM-YYYY)</b> and <b>Guest Name</b> are the key columns; the rest are optional.
             Multiple children ages go in one cell comma-separated (e.g. <code className="kbd">3,3,5,8</code>).
           </p>
           <div className="rt-wrap card card-flush mt-3 overflow-x-auto">
@@ -122,7 +134,10 @@ export default function UploadQueriesPage() {
               </tbody>
             </table>
           </div>
-          <button onClick={downloadTemplate} className="btn-secondary mt-3 text-sm"><Download size={15} /> Download Sample CSV</button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={downloadTemplate} className="btn-secondary text-sm"><Download size={15} /> Sample CSV</button>
+            <button onClick={downloadExcelTemplate} className="btn-secondary text-sm"><FileSpreadsheet size={15} /> Sample Excel</button>
+          </div>
         </div>
       </div>
     </div>
