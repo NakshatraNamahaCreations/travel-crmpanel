@@ -40,7 +40,10 @@ export default function QuotePreviewPane({ payload, onClose }) {
         const out = await quotesApi.previewHtml(JSON.parse(key));
         if (!cancelled) { setHtml(out); setError(''); }
       } catch (e) {
-        if (!cancelled) setError(e?.message || 'Could not build the preview');
+        // The body arrives as text here, so dig the server's message out of it.
+        let msg = e?.message || 'Could not build the preview';
+        try { msg = JSON.parse(e?.response?.data)?.message || msg; } catch { /* not JSON */ }
+        if (!cancelled) setError(msg);
       } finally {
         if (!cancelled) setLoading(false);
       }

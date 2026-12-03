@@ -33,6 +33,9 @@ export default function QuoteBuilderPage({ mode }) {
   // Live PDF preview beside the form; remembered between quotes.
   const [showPreview, setShowPreview] = useState(() => localStorage.getItem('tcrm_quote_preview') !== 'off');
   const togglePreview = (on) => { setShowPreview(on); localStorage.setItem('tcrm_quote_preview', on ? 'on' : 'off'); };
+  // Narrow screens (laptops with zoom, tablets): the preview opens as a panel over the form instead.
+  const [previewDrawer, setPreviewDrawer] = useState(false);
+  const isWide = () => window.matchMedia('(min-width: 1024px)').matches;
 
   const [form, setForm] = useState({
     title: '', currency: 'INR', startDate: '', nights: 1, pax: { adults: 1, children: [] },
@@ -161,11 +164,13 @@ export default function QuoteBuilderPage({ mode }) {
         )}
         <button
           type="button"
-          onClick={() => togglePreview(!showPreview)}
-          className={cn('ml-auto hidden items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition xl:flex',
+          onClick={() => (isWide() ? togglePreview(!showPreview) : setPreviewDrawer(true))}
+          className={cn('ml-auto flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition',
             showPreview ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50')}
         >
-          <Eye size={14} /> {showPreview ? 'Hide PDF preview' : 'Show PDF preview'}
+          <Eye size={14} />
+          <span className="lg:hidden">PDF preview</span>
+          <span className="hidden lg:inline">{showPreview ? 'Hide PDF preview' : 'Show PDF preview'}</span>
         </button>
       </div>
 
@@ -366,15 +371,24 @@ export default function QuoteBuilderPage({ mode }) {
         </div>
       </div>
 
-      {/* Live PDF preview — wide screens only; the form needs the full width otherwise. */}
+      {/* Live PDF preview beside the form (1024px and wider). */}
       {showPreview && (
-        <aside className="hidden w-[38%] max-w-[560px] shrink-0 xl:block">
+        <aside className="hidden w-[40%] max-w-[560px] shrink-0 lg:block">
           <div className="sticky top-[64px] h-[calc(100vh-150px)]">
             <QuotePreviewPane payload={previewPayload} onClose={() => togglePreview(false)} />
           </div>
         </aside>
       )}
       </div>
+
+      {/* Narrow screens: preview as a panel over the form. */}
+      {previewDrawer && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 lg:hidden" onClick={() => setPreviewDrawer(false)}>
+          <div className="h-full w-full max-w-xl p-2" onClick={(e) => e.stopPropagation()}>
+            <QuotePreviewPane payload={previewPayload} onClose={() => setPreviewDrawer(false)} />
+          </div>
+        </div>
+      )}
 
       {/* Sticky action bar */}
       <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 px-6 py-3 backdrop-blur">
