@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { ArrowLeft, Ban, CheckCircle2, CreditCard, Pencil } from 'lucide-react';
@@ -76,6 +76,14 @@ export default function CompanyDetailPage() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [name, setName] = useState('');
   const [payOpen, setPayOpen] = useState(false);
+  // ?pay=1 (from the overview's overdue list) opens Record Payment straight away.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get('pay') === '1' && data) {
+      setPayOpen(true);
+      setParams((p) => { p.delete('pay'); return p; }, { replace: true });
+    }
+  }, [params, data, setParams]);
   const [pay, setPay] = useState({ planId: '', months: '', amount: '', paidOn: '', notes: '', modules: null });
 
   const refresh = () => {

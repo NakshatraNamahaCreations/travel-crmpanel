@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Building2, Users, FileText, BriefcaseBusiness, Wallet, Receipt,
   Download, RefreshCw, Search, ChevronUp, ChevronDown, AlertCircle,
+  AlarmClock, CheckCircle2, CreditCard, Mail, Phone, MessageCircle,
 } from 'lucide-react';
 import { ownerApi } from '../../api/owner.js';
 import { downloadCsv } from '../../lib/downloadCsv.js';
@@ -142,6 +143,141 @@ function SortIcon({ active, dir }) {
     : <ChevronDown size={12} className="text-brand-600" />;
 }
 
+/* ---------- Overdue subscriptions ---------- */
+
+const waLink = (phone) => {
+  const d = String(phone || '').replace(/\D/g, '');
+  if (!d) return '';
+  return `https://wa.me/${d.length === 10 ? `91${d}` : d}`;
+};
+
+// Companies that have not renewed: overdue first (most days late on top), then those whose
+// renewal falls due inside the reminder window. Suspended companies are left out.
+function OverduePanel({ companies, totals }) {
+  const overdue = companies
+    .filter((c) => c.isActive && c.subscriptionStatus === 'expired')
+    .sort((a, b) => (b.billing?.daysOverdue || 0) - (a.billing?.daysOverdue || 0));
+  const dueSoon = companies
+    .filter((c) => c.isActive && c.subscriptionStatus === 'expiring')
+    .sort((a, b) => (a.billing?.daysLeft ?? 0) - (b.billing?.daysLeft ?? 0));
+  const [tab, setTab] = useState(overdue.length ? 'overdue' : 'soon');
+
+  if (!overdue.length && !dueSoon.length) {
+    return (
+      <div className="card mb-6 flex items-center gap-2.5 px-5 py-3.5 text-[13px] text-emerald-700">
+        <CheckCircle2 size={17} className="shrink-0" />
+        <span><b>All subscriptions are paid up.</b> No company is overdue or due for renewal in the next {totals.reminderDays || 30} days.</span>
+      </div>
+    );
+  }
+
+  const list = tab === 'overdue' ? overdue : dueSoon;
+  const tabBtn = (key, label, count, amount, tone) => (
+    <button
+      type="button"
+      onClick={() => setTab(key)}
+      className={`flex flex-1 items-center gap-3 rounded-xl border px-4 py-3 text-left transition sm:flex-none sm:min-w-[250px] ${
+        tab === key
+          ? tone === 'red' ? 'border-red-300 bg-red-50 ring-1 ring-red-200' : 'border-amber-300 bg-amber-50 ring-1 ring-amber-200'
+          : 'border-slate-200 bg-white hover:bg-slate-50'
+      }`}
+    >
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tone === 'red' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'}`}>
+        {tone === 'red' ? <AlertCircle size={18} /> : <AlarmClock size={18} />}
+      </span>
+      <span>
+        <span className="block text-[11px] font-semibold uppercase tracking-[0.07em] text-slate-500">{label}</span>
+        <span className={`block text-[19px] font-bold leading-tight ${tone === 'red' ? 'text-red-700' : 'text-amber-700'}`}>
+          {count} {count === 1 ? 'company' : 'companies'}
+          {amount > 0 && <span className="ml-2 text-[13px] font-semibold text-slate-600">· {inr(amount)}</span>}
+        </span>
+      </span>
+    </button>
+  );
+
+  return (
+    <div className="card card-flush mb-6 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
+        <div>
+          <h2 className="font-semibold text-slate-900">Subscription payments</h2>
+          <p className="text-[12px] text-slate-500">Companies that have not renewed on time. Amount due is one renewal of their current plan.</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-3 px-5 pt-4">
+        {tabBtn('overdue', 'Overdue', overdue.length, totals.overdueAmount, 'red')}
+        {tabBtn('soon', `Due in next ${totals.reminderDays || 30} days`, dueSoon.length, totals.dueSoonAmount, 'amber')}
+      </div>
+      <div className="overflow-x-auto rt-wrap px-5 pb-4 pt-3">
+        {!list.length ? (
+          <p className="py-6 text-center text-[13px] text-slate-400">
+            {tab === 'overdue' ? 'No company is overdue right now.' : 'No renewals due in this period.'}
+          </p>
+        ) : (
+          <table className="rt w-full border-collapse text-[13px]">
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                <th className="py-2 pr-3">Company</th>
+                <th className="px-3 py-2">Plan</th>
+                <th className="px-3 py-2">{tab === 'overdue' ? 'Expired on' : 'Expires on'}</th>
+                <th className="px-3 py-2 text-right">{tab === 'overdue' ? 'Overdue by' : 'Days left'}</th>
+                <th className="px-3 py-2 text-right">Amount due</th>
+                <th className="px-3 py-2">Last paid</th>
+                <th className="px-3 py-2">Contact</th>
+                <th className="py-2 pl-3 text-right" />
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((c) => {
+                const b = c.billing || {};
+                const late = b.daysOverdue || 0;
+                return (
+                  <tr key={c._id} className="border-b border-slate-100 last:border-0">
+                    <td data-card="title" className="py-2.5 pr-3">
+                      <Link to={`/owner/companies/${c._id}`} className="font-semibold text-slate-900 hover:text-brand-700">{c.name}</Link>
+                    </td>
+                    <td data-th="Plan" className="px-3 py-2.5 text-slate-700">{c.subscription?.planName || '—'}</td>
+                    <td data-th={tab === 'overdue' ? 'Expired on' : 'Expires on'} className="px-3 py-2.5 tabular-nums text-slate-700">{fmtDate(b.expiresAt || c.subscription?.expiresAt)}</td>
+                    <td data-th={tab === 'overdue' ? 'Overdue by' : 'Days left'} className="px-3 py-2.5 text-right">
+                      {tab === 'overdue' ? (
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${late > 30 ? 'bg-red-600 text-white' : 'bg-red-100 text-red-700'}`}>
+                          {late} day{late === 1 ? '' : 's'}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-700">
+                          {b.daysLeft ?? '—'} day{b.daysLeft === 1 ? '' : 's'}
+                        </span>
+                      )}
+                    </td>
+                    <td data-th="Amount due" className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-900">{b.amountDue ? inr(b.amountDue) : '—'}</td>
+                    <td data-th="Last paid" className="px-3 py-2.5 tabular-nums text-slate-600">
+                      {c.subscription?.lastPaidOn ? fmtDate(c.subscription.lastPaidOn) : 'Never'}
+                    </td>
+                    <td data-th="Contact" className="px-3 py-2.5">
+                      {b.contact ? (
+                        <div className="flex items-center gap-2">
+                          <span className="max-w-[140px] truncate text-slate-700" title={b.contact.email}>{b.contact.name || b.contact.email}</span>
+                          {b.contact.phone && <a href={`tel:${b.contact.phone}`} className="text-slate-400 hover:text-brand-600" title={`Call ${b.contact.phone}`}><Phone size={14} /></a>}
+                          {b.contact.phone && <a href={waLink(b.contact.phone)} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-green-600" title="WhatsApp"><MessageCircle size={14} /></a>}
+                          {b.contact.email && <a href={`mailto:${b.contact.email}?subject=${encodeURIComponent(`Subscription renewal — ${c.name}`)}`} className="text-slate-400 hover:text-brand-600" title={`Email ${b.contact.email}`}><Mail size={14} /></a>}
+                        </div>
+                      ) : <span className="text-slate-400">—</span>}
+                    </td>
+                    <td className="py-2.5 pl-3 text-right">
+                      <Link to={`/owner/companies/${c._id}?pay=1`} className="btn-secondary whitespace-nowrap !px-2.5 !py-1 text-[12px]">
+                        <CreditCard size={13} /> Record payment
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- Page ---------- */
 
 export default function OverviewPage() {
@@ -225,6 +361,8 @@ export default function OverviewPage() {
 
       {totals && (
         <>
+          <OverduePanel companies={data.companies || []} totals={totals} />
+
           {/* KPI row */}
           <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <Tile
@@ -232,7 +370,7 @@ export default function OverviewPage() {
               sub={[
                 `${totals.activeCompanies} active`,
                 totals.suspended ? `${totals.suspended} suspended` : null,
-                totals.expired ? `${totals.expired} expired` : null,
+                totals.expired ? `${totals.expired} overdue` : null,
               ].filter(Boolean).join(' · ')}
             />
             <Tile icon={Users} label="Users" value={n(totals.users)} sub="across all client teams" />
