@@ -1,3 +1,4 @@
+import { openDocument } from '../../lib/pdfFallback.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
@@ -75,8 +76,7 @@ export function ProformaSection({ queryId }) {
   const openPdf = async (inv) => {
     const t = toast.loading('Preparing PDF…');
     try {
-      const blob = await proformaApi.pdf(inv._id);
-      window.open(URL.createObjectURL(blob), '_blank');
+      openDocument(await proformaApi.pdf(inv._id));
     } catch {
       toast.error('Could not generate the PDF');
     } finally {
@@ -475,8 +475,7 @@ export function GstInvoiceModal({ installment: ctx, open, onClose }) {
   const openPdf = async (inv) => {
     const t = toast.loading('Preparing PDF…');
     try {
-      const blob = await gstInvoiceApi.pdf(inv._id);
-      window.open(URL.createObjectURL(blob), '_blank');
+      openDocument(await gstInvoiceApi.pdf(inv._id));
     } catch {
       toast.error('Could not generate the PDF');
     } finally {

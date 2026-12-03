@@ -1,3 +1,4 @@
+import { openDocument, saveDocument } from '../../lib/pdfFallback.js';
 import { useState, useRef, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -82,12 +83,7 @@ function QuoteMenu({ quote }) {
     setBusy(true);
     try {
       const blob = await quotesApi.pdf(quote._id);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Quotation-${quote.quoteNumber || quote._id}.pdf`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      saveDocument(blob, `Quotation-${quote.quoteNumber || quote._id}.pdf`);
       setOpen(false);
     } catch { toast.error('Could not generate the PDF'); }
     finally { setBusy(false); }
@@ -1682,8 +1678,7 @@ function PaymentsSection({ id, bookingId, totalAmount, query, quote }) {
   const openReceipt = async (r) => {
     const t = toast.loading('Preparing receipt…');
     try {
-      const blob = await installmentsApi.receipt(r._id);
-      window.open(URL.createObjectURL(blob), '_blank');
+      openDocument(await installmentsApi.receipt(r._id));
     } catch {
       toast.error('Could not generate the receipt');
     } finally {

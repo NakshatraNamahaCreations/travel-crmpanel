@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
-  AlertTriangle, ArrowDown, ArrowUp, Image as ImageIcon, Loader2, Plus, RotateCcw, Trash2,
+  AlertTriangle, ArrowDown, ArrowUp, Eye, Image as ImageIcon, Loader2, Plus, RotateCcw, Trash2,
 } from 'lucide-react';
+import QuotePreviewPane from '../quotes/QuotePreviewPane.jsx';
 import { orgProfileApi } from '../../api/orgProfile.js';
 import { destinationsApi } from '../../api/masterData.js';
 import { useAuth } from '../../store/AuthContext.jsx';
@@ -147,6 +148,9 @@ export default function QuotationTemplatePage() {
 
   const [draft, setDraft] = useState(null);
   const [baseline, setBaseline] = useState(null);
+  // Live preview of the quotation PDF with the settings on screen (saved or not).
+  const [showPreview, setShowPreview] = useState(() => localStorage.getItem('tcrm_template_preview') === 'on');
+  const togglePreview = (on) => { setShowPreview(on); localStorage.setItem('tcrm_template_preview', on ? 'on' : 'off'); };
 
   // Seed the editor once the profile arrives, and again whenever a save returns, so the page
   // reflects what the server actually stored rather than what was typed.
@@ -244,8 +248,11 @@ export default function QuotationTemplatePage() {
     }
     // Only the template block. The company cards above write their own part of the profile,
     // so sending it again from here would overwrite whatever they just saved.
-    saveMut.mutate({
-      quotation: {
+    saveMut.mutate({ quotation: quotationBlock() });
+  };
+
+  // The template settings as saved — also what the preview renders with.
+  const quotationBlock = () => ({
         template: draft.template,
         tagline: draft.tagline,
         watermark: draft.watermark,
@@ -264,9 +271,7 @@ export default function QuotationTemplatePage() {
           ? { terms: draft.terms.map(({ _key, ...s }, i) => ({ ...s, order: i })) }
           : {}),
         bookingTerms: draft.bookingTerms,
-      },
-    });
-  };
+  });
 
   const loadDefaultTerms = () => {
     if (!defaults?.terms?.length) return;
@@ -284,7 +289,7 @@ export default function QuotationTemplatePage() {
     // media query is emitted after the plain utilities it silently overrode `pb-44` on every
     // screen wider than 640px. The page then ended level with the save bar, so a row added at
     // the foot of it could not be scrolled out from underneath.
-    <div className="px-4 pt-4 pb-44 sm:px-6 sm:pt-5">
+    <div className={cn('px-4 pt-4 pb-44 sm:px-6 sm:pt-5', showPreview && 'lg:pr-[calc(min(44vw,640px)+1.5rem)]')}>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-h1 text-slate-900">Quotation template</h1>
@@ -293,11 +298,16 @@ export default function QuotationTemplatePage() {
             Anything you leave alone keeps its current appearance.
           </p>
         </div>
-        {canEdit && (
-          <button className="btn-primary" disabled={!dirty || saveMut.isPending} onClick={save}>
-            {saveMut.isPending ? <Loader2 size={15} className="animate-spin" /> : null} Save changes
+        <div className="flex items-center gap-2">
+          <button type="button" className={cn('btn-secondary', showPreview && 'border-brand-200 bg-brand-50 text-brand-700')} onClick={() => togglePreview(!showPreview)}>
+            <Eye size={15} /> {showPreview ? 'Hide preview' : 'Preview PDF'}
           </button>
-        )}
+          {canEdit && (
+            <button className="btn-primary" disabled={!dirty || saveMut.isPending} onClick={save}>
+              {saveMut.isPending ? <Loader2 size={15} className="animate-spin" /> : null} Save changes
+            </button>
+          )}
+        </div>
       </div>
 
       {!canEdit && (
@@ -930,6 +940,14 @@ export default function QuotationTemplatePage() {
           </div>
         </div>
       </div>
+
+      {/* Preview: docked on the right on wide screens, over the page on small ones. Shows the
+          latest quote (or a sample) with the settings on screen, before they are saved. */}
+      {showPreview && (
+        <aside className="fixed bottom-0 right-0 top-[54px] z-20 w-full p-3 lg:w-[min(44vw,640px)]">
+          <QuotePreviewPane payload={{ sample: true, template: quotationBlock() }} onClose={() => togglePreview(false)} />
+        </aside>
+      )}
 
       {/* The page is taller than a viewport, so the Save button follows you down it. */}
       {canEdit && dirty && (

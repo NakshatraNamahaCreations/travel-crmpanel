@@ -1,3 +1,4 @@
+import { openDocument } from '../../lib/pdfFallback.js';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -69,11 +70,7 @@ export default function QuotationDocument() {
 
   const pdfMut = useMutation({
     mutationFn: () => quotesApi.pdf(id),
-    onSuccess: (blob) => {
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank');
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    },
+    onSuccess: (blob) => openDocument(blob),
     onError: (e) => toast.error(e.message || 'Could not generate PDF'),
   });
 

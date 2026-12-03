@@ -1,4 +1,5 @@
 import { api } from './client.js';
+import { pdfOrPrintable } from '../lib/pdfFallback.js';
 
 export const installmentsApi = {
   list: (params) => api.get('/installments', { params }).then((r) => r.data),
@@ -8,7 +9,10 @@ export const installmentsApi = {
   logPayment: (id, payload) => api.post(`/installments/${id}/log-payment`, payload).then((r) => r.data.data),
   editPayment: (id, payload) => api.patch(`/installments/${id}/payment`, payload).then((r) => r.data.data),
   undoPayment: (id) => api.delete(`/installments/${id}/payment`).then((r) => r.data.data),
-  receipt: (id) => api.get(`/installments/${id}/receipt`, { responseType: 'blob' }).then((r) => r.data),
+  receipt: (id) => pdfOrPrintable(
+    () => api.get(`/installments/${id}/receipt`, { responseType: 'blob' }).then((r) => r.data),
+    () => api.get(`/installments/${id}/receipt`, { params: { format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
+  ),
   sendWhatsAppTemplate: (id, payload) => api.post(`/installments/${id}/whatsapp-template`, payload).then((r) => r.data.data),
   verify: (id) => api.patch(`/installments/${id}/verify`).then((r) => r.data.data),
   addComment: (id, body) => api.post(`/installments/${id}/comments`, { body }).then((r) => r.data.data),

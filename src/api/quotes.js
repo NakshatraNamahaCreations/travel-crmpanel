@@ -1,4 +1,5 @@
 import { api } from './client.js';
+import { pdfOrPrintable } from '../lib/pdfFallback.js';
 
 export const quotesApi = {
   listForQuery: (queryId) => api.get('/quotes', { params: { query: queryId } }).then((r) => r.data.data),
@@ -10,13 +11,20 @@ export const quotesApi = {
   revise: (id, payload) => api.post(`/quotes/${id}/revise`, payload).then((r) => r.data.data),
   setStatus: (id, status) => api.patch(`/quotes/${id}/status`, { status }).then((r) => r.data.data),
   remove: (id) => api.delete(`/quotes/${id}`).then((r) => r.data.data),
-  pdf: (id) => api.get(`/quotes/${id}/pdf`, { responseType: 'blob' }).then((r) => r.data),
+  // PDF from the server; if it cannot make one, the same document opened to print (see pdfFallback).
+  pdf: (id) => pdfOrPrintable(
+    () => api.get(`/quotes/${id}/pdf`, { responseType: 'blob' }).then((r) => r.data),
+    () => quotesApi.pdfHtml(id),
+  ),
   // Same document as the PDF, as raw HTML — powers the on-screen preview.
   pdfHtml: (id) => api.get(`/quotes/${id}/pdf`, { params: { format: 'html' }, responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
   // The quotation document for an unsaved quote (the form's current state) — live preview.
   previewHtml: (payload) => api.post('/quotes/preview', payload, { responseType: 'text', transformResponse: [(d) => d] }).then((r) => r.data),
   voucherHtml: (id, params) => api.get(`/quotes/${id}/voucher`, { params: { ...params, format: 'html' }, responseType: 'text' }).then((r) => r.data),
-  voucherPdf: (id, params) => api.get(`/quotes/${id}/voucher`, { params, responseType: 'blob' }).then((r) => r.data),
+  voucherPdf: (id, params) => pdfOrPrintable(
+    () => api.get(`/quotes/${id}/voucher`, { params, responseType: 'blob' }).then((r) => r.data),
+    () => quotesApi.voucherHtml(id, params),
+  ),
   email: (id, email) => api.post(`/quotes/${id}/email`, email ? { email } : {}).then((r) => r.data.data),
   shareEmail: (id, payload) => api.post(`/quotes/${id}/share-email`, payload).then((r) => r.data.data),
   emailStatus: () => api.get('/quotes/email-status').then((r) => r.data.data),

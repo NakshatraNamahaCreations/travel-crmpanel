@@ -1,3 +1,4 @@
+import { openDocument } from '../../lib/pdfFallback.js';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -31,7 +32,7 @@ export default function GenerateVoucherModal({ row, onClose }) {
     setBusy(true);
     try {
       const blob = await serviceBookingsApi.voucherPdf(row._id, { confirmationNumber, voucherContact, voucherNotes, prices, removeBranding });
-      window.open(URL.createObjectURL(blob), '_blank');
+      openDocument(blob);
       toast.success('Voucher generated');
       onClose();
     } catch {

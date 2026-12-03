@@ -1,3 +1,4 @@
+import { saveDocument } from '../../lib/pdfFallback.js';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -38,16 +39,7 @@ async function copyRichHtml(html) {
   }
 }
 
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
+const downloadBlob = (blob, filename) => saveDocument(blob, filename);
 
 export default function SharePackageModal({ quoteId, open, onClose }) {
   const [tab, setTab] = useState('whatsapp');

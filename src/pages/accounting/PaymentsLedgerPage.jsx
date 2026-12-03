@@ -1,3 +1,4 @@
+import { openDocument } from '../../lib/pdfFallback.js';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -192,8 +193,7 @@ function InstalmentDetailsModal({ inst, direction, onClose, onLogPayment, onEdit
   const openReceipt = async () => {
     const t = toast.loading('Preparing receipt…');
     try {
-      const blob = await installmentsApi.receipt(inst._id);
-      window.open(URL.createObjectURL(blob), '_blank');
+      openDocument(await installmentsApi.receipt(inst._id));
     } catch {
       toast.error('Could not generate the receipt');
     } finally {

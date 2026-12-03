@@ -1,3 +1,4 @@
+import { openDocument } from '../../lib/pdfFallback.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw, Copy as CopyIcon, FileText, FileDown } from 'lucide-react';
@@ -65,8 +66,7 @@ export default function DocsVouchers({ queryId, quotes }) {
   const doPdf = async () => {
     const t = toast.loading('Preparing PDF…');
     try {
-      const blob = await quotesApi.voucherPdf(accepted._id, params);
-      window.open(URL.createObjectURL(blob), '_blank');
+      openDocument(await quotesApi.voucherPdf(accepted._id, params));
     } catch {
       toast.error('Could not generate the PDF');
     } finally {
