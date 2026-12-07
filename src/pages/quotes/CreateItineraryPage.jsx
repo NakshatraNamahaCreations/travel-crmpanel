@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, ChevronRight, Hotel, Bus, CalendarDays, StickyNote, ScrollText } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, Hotel, Bus, CalendarDays, StickyNote, ScrollText, Check, Plus } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import toast from 'react-hot-toast';
 import { quotesApi } from '../../api/quotes.js';
@@ -22,6 +22,53 @@ function Collapse({ icon: Icon, title, defaultOpen = false, children }) {
         <span className="text-[15px] font-bold text-slate-900">{title}</span>
       </button>
       {open && <div className="mt-4">{children}</div>}
+    </div>
+  );
+}
+
+// The usual things a day's plan covers; anything else is typed in.
+const INCLUDED_PRESETS = ['Breakfast', 'Lunch', 'Dinner', 'Transfer', 'Sightseeing', 'Entry tickets', 'Guide', 'Activity'];
+
+// "Included this day": tap the common ones, or type your own and press Enter. Printed under
+// the day in the quotation PDF, the voucher and the WhatsApp / email messages.
+function DayIncluded({ value, onChange }) {
+  const [custom, setCustom] = useState('');
+  const has = (s) => value.some((v) => v.toLowerCase() === s.toLowerCase());
+  const toggle = (s) => onChange(has(s) ? value.filter((v) => v.toLowerCase() !== s.toLowerCase()) : [...value, s]);
+  const addCustom = () => {
+    const s = custom.trim();
+    if (s && !has(s)) onChange([...value, s]);
+    setCustom('');
+  };
+  const extras = value.filter((v) => !INCLUDED_PRESETS.some((p) => p.toLowerCase() === v.toLowerCase()));
+  return (
+    <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-3">
+      <label className="label mb-2">Included this day <span className="label-optional">tap to add</span></label>
+      <div className="flex flex-wrap gap-1.5">
+        {[...INCLUDED_PRESETS, ...extras].map((s) => {
+          const on = has(s);
+          return (
+            <button
+              key={s}
+              type="button"
+              onClick={() => toggle(s)}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-medium transition ${on ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300'}`}
+              aria-pressed={on}
+            >
+              {on ? <Check size={12} /> : <Plus size={12} />} {s}
+            </button>
+          );
+        })}
+        <input
+          className="input h-[30px] w-48 rounded-full px-3 py-1 text-[12px]"
+          placeholder="Other, e.g. Shikara ride ↵"
+          value={custom}
+          maxLength={60}
+          onChange={(e) => setCustom(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } }}
+          onBlur={addCustom}
+        />
+      </div>
     </div>
   );
 }
@@ -47,7 +94,7 @@ export default function CreateItineraryPage() {
     setDays(Array.from({ length: total }, (_, i) => {
       const d = byNo.get(i + 1) || {};
       const title = d.title && !/^day\s*\d+$/i.test(String(d.title).trim()) ? d.title : '';
-      return { dayNumber: i + 1, title, description: d.description || '', sightseeing: d.sightseeing || '' };
+      return { dayNumber: i + 1, title, description: d.description || '', sightseeing: d.sightseeing || '', included: d.included || [] };
     }));
     setInclusions(q.inclusions || []);
     setExclusions(q.exclusions || []);
@@ -172,6 +219,9 @@ export default function CreateItineraryPage() {
                       <div>
                         <label className="label">Description</label>
                         <textarea className="input min-h-[128px]" placeholder="Please provide detailed description of the day visit…" value={d.description} onChange={(e) => setDay(i, { description: e.target.value })} />
+                      </div>
+                      <div className="lg:col-span-2">
+                        <DayIncluded value={d.included || []} onChange={(included) => setDay(i, { included })} />
                       </div>
                     </div>
                   </div>

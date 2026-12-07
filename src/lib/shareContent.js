@@ -43,6 +43,12 @@ function similarHotels(packages, currentIndex, firstNight) {
 // "IRT (Irshad Travels)" when the company has a short code, else just its name.
 const brandLine = () => (company.shortName && company.shortName !== company.name ? `${company.shortName} (${company.name})` : company.name);
 
+// What a day includes (Breakfast, Transfer…), chosen on the Create Itinerary page.
+const includedOf = (d) => (Array.isArray(d?.included) ? d.included : []).map((s) => String(s || '').trim()).filter(Boolean);
+const includedHtml = (d) => (includedOf(d).length
+  ? `<div style="color:#047857;font-size:12px;margin-top:3px"><b>Included:</b> ${includedOf(d).map((s) => `&#10003; ${esc(s)}`).join(' &nbsp; ')}</div>`
+  : '');
+
 const bookingLink = (q, i) => `${company.paymentBaseUrl}/${q.quoteNumber || q.query?.queryNumber || ''}${i + 1}`;
 const firstInstalment = (pkg) => Math.round(((pkg.sellingPrice || 0) * company.firstInstalmentPercent) / 100);
 
@@ -140,6 +146,7 @@ export function buildWhatsAppText(q, { hideTotalPrice = false, includeItinerary 
     q.days.forEach((d) => {
       L.push(`*Day ${d.dayNumber}: ${d.title || ''}*`);
       if (d.description) String(d.description).split(/\n|·/).map((s) => s.trim()).filter(Boolean).forEach((line) => L.push(`- ${line}`));
+      if (includedOf(d).length) L.push(`✅ _Included:_ ${includedOf(d).join(', ')}`);
     });
     L.push('');
   }
@@ -250,6 +257,7 @@ export function buildEmailHtml(q, { removeItinerary = false, removeTerms = false
       const dayDate = b.start ? addDays(b.start, (d.dayNumber || 1) - 1) : null;
       out.push(`<div style="margin:8px 0"><div style="color:#1e40af;font-weight:700;font-size:12px">Day ${d.dayNumber}${dayDate ? ` (${format(dayDate, 'EEE d MMM')})` : ''} : ${esc(d.title || '')}</div>`);
       if (d.description) out.push(`<div style="color:#374151;font-size:12px;margin-top:2px">${esc(d.description)}</div>`);
+      out.push(includedHtml(d));
       out.push('</div>');
     });
     out.push('</div>');
@@ -410,6 +418,7 @@ export function buildTeamWhatsAppText(q) {
       const dt = b.start ? addDays(b.start, (d.dayNumber || 1) - 1) : null;
       L.push(`*Day ${d.dayNumber}${dt ? ` (${format(dt, 'EEE d MMM')})` : ''}: ${d.title || ''}*`);
       if (d.description) String(d.description).split(/\n|·/).map((s) => s.trim()).filter(Boolean).forEach((line) => L.push(`- ${line}`));
+      if (includedOf(d).length) L.push(`✅ _Included:_ ${includedOf(d).join(', ')}`);
     });
     L.push('');
   }
@@ -474,6 +483,7 @@ export function buildTeamEmailHtml(q) {
       const dt = b.start ? addDays(b.start, (d.dayNumber || 1) - 1) : null;
       out.push(`<div style="margin:8px 0"><div style="color:#1e40af;font-weight:700;font-size:12px">Day ${d.dayNumber}${dt ? ` (${format(dt, 'EEE d MMM')})` : ''} : ${esc(d.title || '')}</div>`);
       if (d.description) out.push(`<div style="color:#374151;font-size:12px;margin-top:2px">${esc(d.description).split('\n').join('<br/>')}</div>`);
+      out.push(includedHtml(d));
       out.push('</div>');
     });
   }
