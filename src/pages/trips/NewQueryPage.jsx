@@ -41,6 +41,10 @@ function ackFailureText({ reason, unresolved, error }) {
     case 'no_phone':
       return 'Enquiry created, but there is no guest phone number to message.';
     case 'unresolved':
+      // company_phone, company_name…: details the company has not filled in yet.
+      if ((unresolved || []).some((u) => /^company_/.test(u))) {
+        return `Enquiry created, but WhatsApp was not sent: your company ${(unresolved || []).filter((u) => /^company_/.test(u)).map((u) => u.replace(/^company_/, '').replace(/_/g, ' ')).join(', ')} is missing. Add it under Settings → Organization Profile.`;
+      }
       return `Enquiry created, but the acknowledgement needs ${(unresolved || []).join(', ')} — not sent.`;
     case 'send_failed':
       return `Enquiry created, but WhatsApp refused it: ${error || 'unknown error'}`;

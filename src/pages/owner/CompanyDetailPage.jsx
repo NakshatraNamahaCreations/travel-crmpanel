@@ -7,6 +7,7 @@ import { ownerApi } from '../../api/owner.js';
 import Modal from '../../components/ui/Modal.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
 import { SubscriptionBadge } from './CompaniesListPage.jsx';
+import { ago } from '../../lib/ago.js';
 import ModulePicker from '../../components/owner/ModulePicker.jsx';
 import { SUBSCRIPTION_MODULES, MODULE_KEYS, resolveModules } from '../../config/modules.js';
 
@@ -438,7 +439,20 @@ export default function CompanyDetailPage() {
                 <td data-card="title" className="px-5 py-2.5 font-medium text-slate-900">{u.name}</td>
                 <td data-th="Email" className="px-5 py-2.5 text-slate-600">{u.email}</td>
                 <td data-th="Role" className="px-5 py-2.5 capitalize">{u.role}</td>
-                <td data-th="Last Login" className="px-5 py-2.5 text-slate-500">{u.lastLoginAt ? fmtDate(u.lastLoginAt) : 'Never'}</td>
+                <td data-th="Last Login" className="px-5 py-2.5 text-slate-500">
+                  {(() => {
+                    const seen = [u.lastSeenAt, u.lastLoginAt].filter(Boolean).map((d) => new Date(d).getTime());
+                    const last = seen.length ? Math.max(...seen) : null;
+                    if (last && Date.now() - last < 10 * 60 * 1000) {
+                      return (
+                        <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                          <span className="h-2 w-2 rounded-full bg-emerald-500" /> Online now
+                        </span>
+                      );
+                    }
+                    return last ? <span title={new Date(last).toLocaleString('en-IN')}>{ago(last)}</span> : 'Never';
+                  })()}
+                </td>
               </tr>
             ))}
           </tbody>

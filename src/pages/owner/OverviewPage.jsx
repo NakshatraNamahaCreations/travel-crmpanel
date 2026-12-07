@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { ownerApi } from '../../api/owner.js';
 import { downloadCsv } from '../../lib/downloadCsv.js';
+import { ago } from '../../lib/ago.js';
 import { SubscriptionBadge } from './CompaniesListPage.jsx';
 
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
@@ -22,6 +23,20 @@ const inrShort = (v) => {
 };
 const ratio = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
+// Login state for a company's row: a green dot while someone is using it right now.
+function LoginCell({ c }) {
+  const online = c.users?.onlineNow || 0;
+  if (online) {
+    return (
+      <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+        <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_3px] shadow-emerald-100" />
+        Online{online > 1 ? ` · ${online}` : ''}
+      </span>
+    );
+  }
+  return <span className="text-slate-500" title={c.users?.lastSeenAt ? new Date(c.users.lastSeenAt).toLocaleString('en-IN') : ''}>{ago(c.users?.lastSeenAt)}</span>;
+}
+
 // Column sets — one themed table per view keeps every number readable instead
 // of one 25-column horizontal scroll.
 const VIEWS = [
@@ -32,6 +47,7 @@ const VIEWS = [
 
 const COLUMNS = {
   pipeline: [
+    { key: 'login', label: 'Last Login', get: (c) => (c.users?.onlineNow ? Date.now() + c.users.onlineNow : (c.users?.lastSeenAt ? new Date(c.users.lastSeenAt).getTime() : 0)), render: (c) => <LoginCell c={c} />, noTotal: true, text: true },
     { key: 'users', label: 'Users', get: (c) => c.users.total },
     { key: 'queries', label: 'Queries', get: (c) => c.queries.total },
     { key: 'activeQ', label: 'Active', get: (c) => c.queries.active },
@@ -80,7 +96,7 @@ const csvRows = (companies) => {
     'Booked Value', 'Collected', 'Balance Due', 'Customer Payments', 'Supplier Paid', 'Net Cash',
     'Pending In', 'Pending Out', 'Overdue Installments',
     'Invoices', 'Invoice Value', 'GST', 'Hotels', 'Transport', 'Activities', 'Destinations',
-    'Subscription Paid', 'Last Activity',
+    'Subscription Paid', 'Last Activity', 'Last Login', 'Online Now',
   ];
   const body = companies.map((c) => [
     c.name,
@@ -98,6 +114,8 @@ const csvRows = (companies) => {
     c.services.hotels, c.services.transport, c.services.activities, c.services.destinations,
     c.subscription.paidTotal,
     c.lastActivityAt ? fmtDate(c.lastActivityAt) : '',
+    c.users.lastSeenAt ? new Date(c.users.lastSeenAt).toLocaleString('en-IN') : 'Never',
+    c.users.onlineNow || 0,
   ]);
   return [head, ...body];
 };
@@ -280,11 +298,54 @@ function OverduePanel({ companies, totals }) {
 
 /* ---------- Page ---------- */
 
+// Which companies are using the CRM: online now first, then by most recent login.
+function LoginsPanel({ companies, totals }) {
+  const [showAll, setShowAll] = useState(false);
+  const sorted = [...companies].sort((a, b) =>
+    (b.users?.onlineNow || 0) - (a.users?.onlineNow || 0)
+    || new Date(b.users?.lastSeenAt || 0) - new Date(a.users?.lastSeenAt || 0));
+  const list = showAll ? sorted : sorted.slice(0, 8);
+  const never = companies.filter((c) => !c.users?.lastSeenAt).length;
+  return (
+    <div className="card mb-6 p-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-3">
+        <h2 className="text-[14px] font-semibold text-slate-900">Company logins</h2>
+        <span className="inline-flex items-center gap-1.5 text-[12.5px] text-emerald-700">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          {n(totals.onlineCompanies || 0)} online now · {n(totals.onlineUsers || 0)} user{totals.onlineUsers === 1 ? '' : 's'}
+        </span>
+        {never > 0 && <span className="text-[12.5px] text-slate-500">{never} never logged in</span>}
+        <span className="ml-auto text-[11.5px] text-slate-400">Online = used the CRM in the last {totals.onlineWindowMin || 10} min</span>
+      </div>
+      {companies.length === 0 ? (
+        <p className="px-4 py-6 text-center text-[13px] text-slate-500">No companies yet.</p>
+      ) : (
+        <ul className="divide-y divide-slate-50">
+          {list.map((c) => (
+            <li key={c._id} className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+              <Link to={`/owner/companies/${c._id}`} className="min-w-0 flex-1 truncate font-medium text-slate-900 hover:text-brand-700">{c.name}</Link>
+              <span className="hidden text-[12px] text-slate-400 sm:inline">{n(c.users?.total)} user{c.users?.total === 1 ? '' : 's'}</span>
+              <span className="w-32 text-right"><LoginCell c={c} /></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {sorted.length > 8 && (
+        <button className="w-full border-t border-slate-100 py-2 text-[12.5px] font-medium text-brand-700 hover:bg-slate-50" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? 'Show fewer' : `Show all ${sorted.length} companies`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function OverviewPage() {
   const { data, error, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['owner-overview'],
     queryFn: ownerApi.getOverview,
     retry: false,
+    // Keeps the Online / Last login figures current while the dashboard stays open.
+    refetchInterval: 60000,
   });
   const [view, setView] = useState('pipeline');
   const [search, setSearch] = useState('');
@@ -362,6 +423,7 @@ export default function OverviewPage() {
       {totals && (
         <>
           <OverduePanel companies={data.companies || []} totals={totals} />
+          <LoginsPanel companies={data.companies || []} totals={totals} />
 
           {/* KPI row */}
           <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -373,7 +435,10 @@ export default function OverviewPage() {
                 totals.expired ? `${totals.expired} overdue` : null,
               ].filter(Boolean).join(' · ')}
             />
-            <Tile icon={Users} label="Users" value={n(totals.users)} sub="across all client teams" />
+            <Tile
+              icon={Users} label="Users" value={n(totals.users)}
+              sub={totals.onlineUsers ? `${n(totals.onlineUsers)} online now in ${n(totals.onlineCompanies)} compan${totals.onlineCompanies === 1 ? 'y' : 'ies'}` : 'nobody online right now'}
+            />
             <Tile
               icon={FileText} label="Trip queries" value={n(totals.queries)}
               sub={`${n(totals.activeQueries)} open · ${n(totals.quotes)} quotes built`}
