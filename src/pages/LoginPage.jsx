@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Compass, Mail, Lock, ArrowRight, Star, Eye, EyeOff } from 'lucide-react';
+import { Compass, Mail, Lock, ArrowRight, Star, Eye, EyeOff, X } from 'lucide-react';
 import { useAuth } from '../store/AuthContext.jsx';
 import { authApi } from '../api/auth.js';
 import { isOwnerArea } from '../api/client.js';
+import { recentLogins, rememberLogin, forgetLogin, rememberMePref, setRememberMePref } from '../lib/recentLogins.js';
 
 const SLIDES = [
   {
@@ -41,7 +42,13 @@ const LOCKOUT_MESSAGES = {
 
 export default function LoginPage() {
   const { login, isAuthenticated, loading, user } = useAuth();
-  const [email, setEmail]       = useState('');
+  const location  = useLocation();
+  // Owner panel and CRM keep separate "recent accounts" lists.
+  const ownerLogin = location.pathname.startsWith('/owner');
+  const [recent, setRecent]     = useState(() => recentLogins(ownerLogin));
+  const [remember, setRemember] = useState(rememberMePref);
+  // The last account used here is filled in; the browser's password manager fills the password.
+  const [email, setEmail]       = useState(() => (rememberMePref() && recentLogins(ownerLogin)[0]?.email) || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -51,7 +58,6 @@ export default function LoginPage() {
   const [slide, setSlide]       = useState(0);
   const [prevSlide, setPrevSlide] = useState(null);
   const navigate  = useNavigate();
-  const location  = useLocation();
   const from      = location.state?.from?.pathname || '/';
   // Where an account lands after signing in. The remembered page is only honoured when it
   // belongs to that account's area: a company user who signs in on the owner login (e.g. right
@@ -85,6 +91,9 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const u = await login({ email, password });
+      setRememberMePref(remember);
+      if (remember) rememberLogin({ email, name: u?.name, owner: u?.role === 'owner' });
+      else forgetLogin(email);
       toast.success('Welcome back!');
       // The platform owner lands on the owner panel, never the tenant app.
       navigate(destinationFor(u), { replace: true });
@@ -297,8 +306,50 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Accounts used on this browser before: one click fills the email. */}
+            {recent.length > 0 && (
+              <div className="mb-5">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Recent accounts</p>
+                <div className="space-y-1.5">
+                  {recent.map((a) => {
+                    const active = a.email === email.trim().toLowerCase();
+                    return (
+                      <div
+                        key={a.email}
+                        className={`group/acc flex items-center gap-3 rounded-xl border bg-white px-3 py-2 shadow-sm transition ${active ? 'border-brand-300 ring-2 ring-brand-100' : 'border-slate-200 hover:border-brand-200'}`}
+                      >
+                        <button
+                          type="button"
+                          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                          onClick={() => { setEmail(a.email); setPassword(''); setTimeout(() => document.getElementById('login-password')?.focus(), 0); }}
+                        >
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold uppercase text-white">
+                            {(a.name || a.email).trim().charAt(0)}
+                          </span>
+                          <span className="min-w-0">
+                            {a.name && <span className="block truncate text-sm font-semibold text-slate-900">{a.name}</span>}
+                            <span className={`block truncate ${a.name ? 'text-xs text-slate-500' : 'text-sm font-medium text-slate-800'}`}>{a.email}</span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          title="Remove from this list"
+                          aria-label={`Remove ${a.email} from recent accounts`}
+                          onClick={() => { forgetLogin(a.email); setRecent(recentLogins(ownerLogin)); if (active) setEmail(''); }}
+                          className="rounded-md p-1 text-slate-300 opacity-0 transition hover:bg-slate-100 hover:text-slate-600 focus:opacity-100 group-hover/acc:opacity-100"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Form. name / id / autoComplete let the browser offer to save the password and
+                fill it in next time; the CRM itself never stores the password. */}
+            <form onSubmit={handleSubmit} className="space-y-4" method="post" action="#" autoComplete="on">
               {/* Email */}
               <div className="group">
                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -308,12 +359,21 @@ export default function LoginPage() {
                   <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition group-focus-within:text-brand-500" />
                   <input
                     type="email"
+                    id="login-email"
+                    name="email"
+                    autoComplete="username"
+                    list={recent.length ? 'login-recent-emails' : undefined}
                     className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 shadow-sm outline-none transition duration-200 focus:border-brand-400 focus:ring-3 focus:ring-brand-100 hover:border-slate-300"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="your@email.com"
                     required
                   />
+                  {recent.length > 0 && (
+                    <datalist id="login-recent-emails">
+                      {recent.map((a) => <option key={a.email} value={a.email}>{a.name}</option>)}
+                    </datalist>
+                  )}
                 </div>
               </div>
 
@@ -335,6 +395,9 @@ export default function LoginPage() {
                   <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition group-focus-within:text-brand-500" />
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    id="login-password"
+                    name="password"
+                    autoComplete="current-password"
                     className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-11 text-sm text-slate-900 shadow-sm outline-none transition duration-200 focus:border-brand-400 focus:ring-3 focus:ring-brand-100 hover:border-slate-300"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -352,6 +415,16 @@ export default function LoginPage() {
                   </button>
                 </div>
               </div>
+
+              <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-slate-600">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-300"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                />
+                Remember me on this device
+              </label>
 
               {/* Submit */}
               <button
