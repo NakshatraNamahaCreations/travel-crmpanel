@@ -82,6 +82,7 @@ const UsersPage = page(() => import('./pages/settings/UsersPage.jsx'));
 const OrganizationPage = page(() => import('./pages/settings/OrganizationPage.jsx'));
 const OrgProfilePage = page(() => import('./pages/settings/OrgProfilePage.jsx'));
 const QuotationTemplatePage = page(() => import('./pages/settings/QuotationTemplatePage.jsx'));
+const TermsPoliciesPage = page(() => import('./pages/settings/TermsPoliciesPage.jsx'));
 const ProfilePage = page(() => import('./pages/settings/ProfilePage.jsx'));
 const InclusionsExclusionsPage = page(() => import('./pages/settings/InclusionsExclusionsPage.jsx'));
 const HotelsListPage = page(() => import('./pages/services/HotelsListPage.jsx'));
@@ -264,6 +265,7 @@ export default function App() {
         <Route path="/settings/users" element={<ProtectedRoute roles={['admin', 'manager']}><UsersPage /></ProtectedRoute>} />
         <Route path="/settings/organization" element={<ProtectedRoute roles={['admin', 'manager']}><OrganizationPage /></ProtectedRoute>} />
         <Route path="/settings/quotation-template" element={<ProtectedRoute roles={["admin","manager"]}><QuotationTemplatePage /></ProtectedRoute>} />
+        <Route path="/settings/terms-policies" element={<ProtectedRoute roles={['admin', 'manager']}><TermsPoliciesPage /></ProtectedRoute>} />
         <Route path="/settings/org-profile" element={<ProtectedRoute roles={['admin', 'manager']}><OrgProfilePage /></ProtectedRoute>} />
         <Route path="/settings/destinations" element={<ProtectedRoute roles={['admin', 'manager']}><DestinationsPage /></ProtectedRoute>} />
         <Route path="/settings/cities" element={<ProtectedRoute roles={['admin', 'manager']}><CitiesPage /></ProtectedRoute>} />

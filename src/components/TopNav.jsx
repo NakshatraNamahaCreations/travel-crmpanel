@@ -69,6 +69,7 @@ const GROUPS = [
       { label: 'Users & Roles', to: '/settings/users' },
       { label: 'Organization Profile', to: '/settings/org-profile' },
       { label: 'Quotation Template', to: '/settings/quotation-template' },
+      { label: 'Terms & Policies', to: '/settings/terms-policies' },
       { label: 'Organization & Teams', to: '/settings/organization' },
       { label: 'Destinations', to: '/settings/destinations' },
       { label: 'Cities / Towns', to: '/settings/cities' },
