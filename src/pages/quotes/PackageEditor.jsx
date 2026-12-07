@@ -493,7 +493,7 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
   return (
     <div className="space-y-6">
       {/* Hotels */}
-      <Section icon={Hotel} title="Hotels" hint="Please add hotels details (if included in package) with services provided for each hotels and the selling cost price.">
+      <Section id="hotels" icon={Hotel} title="Hotels" hint="Please add hotels details (if included in package) with services provided for each hotels and the selling cost price.">
         <p className="mb-3 flex items-start gap-1.5 text-xs text-gray-400">
           <Sparkles size={12} className="mt-0.5 shrink-0 text-amber-500" />
           {/* One flex item, or each text fragment wraps independently and interleaves. */}
@@ -716,7 +716,7 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
       </Section>
 
       {/* Transport & Activities */}
-      <Section icon={Bus} title="Transports & Activities" hint="Add transfers and activities per day with selling price.">
+      <Section id="transport" icon={Bus} title="Transports & Activities" hint="Add transfers and activities per day with selling price.">
         {/* Same Cab Type for All */}
         <div className={cn('mb-4 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3', pkg.sameCabType ? 'border-brand-200 bg-brand-50' : 'border-slate-200 bg-slate-50')}>
           <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
@@ -1254,9 +1254,9 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
 }
 
 // Each module renders as its own card so the builder doesn't read as one long congested block.
-function Section({ icon: Icon, title, hint, children }) {
+function Section({ icon: Icon, title, hint, children, id }) {
   return (
-    <div className="card p-5 sm:p-6">
+    <div id={id} className="card scroll-mt-20 p-5 sm:p-6">
       <div className="mb-5 flex items-start gap-3 border-b border-slate-100 pb-4">
         {Icon && <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-sm"><Icon size={17} /></span>}
         <div>

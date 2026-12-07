@@ -74,6 +74,15 @@ export default function QuoteBuilderPage({ mode }) {
     });
   }, [existing]);
 
+  // Arriving from a trip's "Edit" on Accommodation / Transport (#hotels, #transport): open at
+  // that section once the quote has loaded, instead of at the top of a long form.
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!hash || !existing) return undefined;
+    const t = setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    return () => clearTimeout(t);
+  }, [existing]);
+
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const setPkg = (i, pkg) => set('packages')(form.packages.map((p, idx) => (idx === i ? pkg : p)));
   // New options reuse the active package's transports/activities/cab & pricing

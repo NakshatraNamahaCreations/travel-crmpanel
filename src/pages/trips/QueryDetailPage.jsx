@@ -232,8 +232,6 @@ const lostMut = useMutation({
     onError: (e) => toast.error(e.message),
   });
   const toggleResolve = useMutation({ mutationFn: ({ cid, isResolved }) => commentsApi.update(cid, { isResolved }), onSuccess: refreshComments });
-  const delComment = useMutation({ mutationFn: (cid) => commentsApi.remove(cid), onSuccess: refreshComments });
-  const askDeleteComment = async (cid) => { if (await confirm({ title: 'Delete comment?', message: 'This task/comment will be permanently removed.' })) delComment.mutate(cid); };
 
   if (isLoading) return <div className="py-20 text-center text-gray-400">Loading…</div>;
   if (!q) return <div className="py-20 text-center text-gray-500">Query not found.</div>;
@@ -316,7 +314,6 @@ const lostMut = useMutation({
             onShare={setShareQuoteId}
             onAddComment={() => setCommentOpen(true)}
             onToggleResolve={(cid, isResolved) => toggleResolve.mutate({ cid, isResolved })}
-            onDeleteComment={askDeleteComment}
             onSaved={refresh}
           />
         )}
@@ -350,7 +347,7 @@ const lostMut = useMutation({
 }
 
 /* ----------------------------- Basic Details ----------------------------- */
-function BasicDetailsTab({ q, quote, comments, canConvert, onShare, onAddComment, onToggleResolve, onDeleteComment, onSaved }) {
+function BasicDetailsTab({ q, quote, comments, canConvert, onShare, onAddComment, onToggleResolve, onSaved }) {
   const pkg = pkgOf(quote);
   const openTasks = comments.filter((c) => c.isActionable && !c.isResolved);
   const options = quote?.packages?.length ? quote.packages : [];
@@ -438,7 +435,14 @@ function BasicDetailsTab({ q, quote, comments, canConvert, onShare, onAddComment
                 )}
                 {p?.hotels?.length > 0 ? (
                   <div className="card p-5">
-                    <h3 className="mb-3 flex items-center gap-2 font-semibold text-gray-900"><Bed size={16} className="text-brand-500" /> Accommodation</h3>
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <h3 className="flex items-center gap-2 font-semibold text-gray-900"><Bed size={16} className="text-brand-500" /> Accommodation</h3>
+                      {quote?._id && (
+                        <Link to={`/quotes/${quote._id}/edit#hotels`} className="btn-secondary px-3 py-1.5 text-xs" title="Change hotels, rooms or rates">
+                          <Pencil size={13} /> Edit
+                        </Link>
+                      )}
+                    </div>
                     <div className="rt-wrap overflow-x-auto">
                       <table className="rt w-full text-sm">
                         <thead className="text-left text-xs text-gray-400"><tr><th className="py-1.5 font-medium">Night</th><th className="font-medium">Hotel</th><th className="font-medium">Meal</th><th className="font-medium">Rooms</th><th className="text-right font-medium">Price</th></tr></thead>
@@ -465,7 +469,14 @@ function BasicDetailsTab({ q, quote, comments, canConvert, onShare, onAddComment
                                   <p className="text-gray-800">{uniq(opts.map((o) => `${o.rooms || 1} ${o.roomType || 'Room'}`)).join(' / ')}</p>
                                   <p className="text-xs text-gray-400">{(base.paxPerRoom || 2) * (base.rooms || 1)} Pax{base.aweb ? ` +${base.aweb} AWEB` : ''}{base.cweb ? ` +${base.cweb} CWEB` : ''}{base.cnb ? ` +${base.cnb} CNB` : ''}</p>
                                 </td>
-                                <td data-th="Price" className="py-2.5 text-right align-top font-semibold text-gray-900">{perNight ? `₹${Math.round(perNight).toLocaleString('en-IN')}` : '—'}</td>
+                                <td data-th="Price" className="py-2.5 text-right align-top">
+                                  <p className="font-semibold text-gray-900">{perNight ? inrAmt(perNight) : '—'}</p>
+                                  {/* How the night's price is made up: rooms × room rate, plus extra beds. */}
+                                  {roomBreakdown(base).map((line, k) => (
+                                    <p key={k} className="whitespace-nowrap text-[11px] text-gray-500">{line}</p>
+                                  ))}
+                                  {!perNight && <p className="text-[11px] text-amber-600">No rate added</p>}
+                                </td>
                               </tr>
                             );
                           })}
@@ -482,7 +493,14 @@ function BasicDetailsTab({ q, quote, comments, canConvert, onShare, onAddComment
             {/* Transportation & Activities */}
             {pkg?.transports?.length > 0 && (
               <div className="card p-5">
-                <h3 className="mb-3 flex items-center gap-2 font-semibold text-gray-900"><Bus size={16} className="text-brand-500" /> Transportation &amp; Activities</h3>
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 font-semibold text-gray-900"><Bus size={16} className="text-brand-500" /> Transportation &amp; Activities</h3>
+                  {quote?._id && (
+                    <Link to={`/quotes/${quote._id}/edit#transport`} className="btn-secondary px-3 py-1.5 text-xs" title="Change transfers, vehicles or rates">
+                      <Pencil size={13} /> Edit
+                    </Link>
+                  )}
+                </div>
                 <div className="space-y-2">
                   {(() => {
                     // Rows sharing the same days + location are one service with
@@ -499,7 +517,13 @@ function BasicDetailsTab({ q, quote, comments, canConvert, onShare, onAddComment
                       }
                       const g = byKey.get(key);
                       if (t.serviceType && !g.types.includes(t.serviceType)) g.types.push(t.serviceType);
-                      (t.items || []).forEach((it) => { if (it.type) g.items.push(`${it.qty}× ${it.type}`); });
+                      const daysCount = Math.max(1, dayNos.length);
+                      (t.items || []).forEach((it) => {
+                        if (!it.type) return;
+                        // amount is stored by the quote (qty × rate × days); worked out here for older quotes.
+                        const amount = Number(it.amount) || (Number(it.qty) || 0) * (Number(it.rate) || 0) * daysCount;
+                        g.items.push({ label: `${it.qty || 1}× ${it.type}`, amount, rate: Number(it.rate) || 0, days: daysCount });
+                      });
                     });
                     groups.sort((a, b) => (a.dayNos[0] || 0) - (b.dayNos[0] || 0));
                     return groups.map((g, i) => (
@@ -514,7 +538,22 @@ function BasicDetailsTab({ q, quote, comments, canConvert, onShare, onAddComment
                               <p key={k} className="text-xs text-gray-500">• {ty}</p>
                             ))}
                           </div>
-                          <div className="text-xs text-gray-500 sm:max-w-[45%] sm:shrink-0 sm:text-right">{g.items.join(', ')}</div>
+                          <div className="text-xs text-gray-500 sm:max-w-[50%] sm:shrink-0 sm:text-right">
+                            {g.items.map((it, k) => (
+                              <p key={k}>
+                                {it.label}
+                                {it.amount ? (
+                                  <span className="ml-1.5 text-gray-400">
+                                    {it.rate ? `@ ${inrAmt(it.rate)}${it.days > 1 ? ` × ${it.days} days` : ''} = ` : ''}
+                                    <span className="font-semibold text-gray-800">{inrAmt(it.amount)}</span>
+                                  </span>
+                                ) : <span className="ml-1.5 text-amber-600">no rate</span>}
+                              </p>
+                            ))}
+                            {g.items.length > 1 && g.items.some((it) => it.amount) && (
+                              <p className="mt-1 border-t border-gray-100 pt-1 font-semibold text-gray-900">Total {inrAmt(g.items.reduce((a, it) => a + it.amount, 0))}</p>
+                            )}
+                          </div>
                         </div>
                       </div>
                     ));
@@ -616,7 +655,6 @@ function BasicDetailsTab({ q, quote, comments, canConvert, onShare, onAddComment
                         {c.assignedTo && <span>→ {c.assignedTo.name}</span>}
                       </div>
                     </div>
-                    <button onClick={() => onDeleteComment(c._id)} className="text-gray-300 hover:text-red-500"><Trash2 size={13} /></button>
                   </div>
                 </div>
               ))}
@@ -680,6 +718,19 @@ const ord = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}t
 // hotel) instead of one row per hotel option-group — matches how the
 // Accommodation summary should read night-by-night. Price is that hotel
 // group's total split evenly across its nights.
+const inrAmt = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
+
+// "1 room × ₹2,000", "1 AWEB × ₹800": what one night of this stay is charged for.
+function roomBreakdown(h) {
+  const lines = [];
+  const rooms = Number(h?.rooms) || 0;
+  if (rooms && h.ratePerNight) lines.push(`${rooms} room${rooms === 1 ? '' : 's'} × ${inrAmt(h.ratePerNight)}`);
+  [['aweb', 'awebRate', 'AWEB'], ['cweb', 'cwebRate', 'CWEB'], ['cnb', 'cnbRate', 'CNB']].forEach(([n, r, label]) => {
+    if (Number(h?.[n]) && h?.[r]) lines.push(`${h[n]} ${label} × ${inrAmt(h[r])}`);
+  });
+  return lines;
+}
+
 function nightlyHotelRows(hotels) {
   const rows = [];
   groupHotelOptions(hotels).forEach(({ base, opts }) => {
