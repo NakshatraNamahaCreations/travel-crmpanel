@@ -18,7 +18,7 @@ const SAMPLE_ROWS = [
 
 export default function UploadQueriesPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState(false);
   const [source, setSource] = useState(null);
@@ -68,6 +68,15 @@ export default function UploadQueriesPage() {
       </div>
 
       <div className="px-6 py-7">
+        {/* Keeps coming in: a linked sheet instead of a one-off file */}
+        {hasRole('admin', 'manager') && (
+          <Link to="/leads/integrations/google-sheet/new" className="mb-6 flex max-w-3xl items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900 transition hover:border-emerald-300">
+            <FileSpreadsheet size={18} className="shrink-0 text-emerald-700" />
+            <span className="flex-1"><b>Your leads are in a Google Sheet that keeps growing?</b> Link the sheet instead: new rows come in as leads automatically.</span>
+            <span className="shrink-0 font-semibold text-emerald-700">Link a sheet →</span>
+          </Link>
+        )}
+
         {/* File */}
         <label className="label">Select a CSV or Excel file (.csv, .xlsx, .xls)</label>
         <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">

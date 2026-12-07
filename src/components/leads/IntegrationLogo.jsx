@@ -25,6 +25,17 @@ export function MetaMark({ className = 'h-12 w-12' }) {
   );
 }
 
+export function SheetMark({ className = 'h-12 w-12' }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <path d="M12 4h17l11 11v27a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#0F9D58" />
+      <path d="M29 4l11 11H31a2 2 0 0 1-2-2V4z" fill="#87CEAC" />
+      <rect x="16" y="22" width="18" height="14" rx="1" fill="#fff" />
+      <path d="M16 27h18M16 31.5h18M23 22v14" stroke="#0F9D58" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
 export const INTEGRATION_KINDS = [
   {
     type: 'google_ads',
@@ -47,6 +58,17 @@ export const INTEGRATION_KINDS = [
     defaultName: 'Meta Ads',
     defaultDescription: "Leads from Meta (Facebook / Instagram) Page's Ads",
     Mark: MetaMark,
+  },
+  {
+    type: 'google_sheet',
+    slug: 'google-sheet',
+    group: 'sheet',
+    title: 'Google Sheet / Drive link',
+    subtitle: 'New rows in the sheet come in as leads, automatically',
+    newTitle: 'Google Sheet Integration',
+    defaultName: 'Google Sheet leads',
+    defaultDescription: 'Leads added to our Google Sheet',
+    Mark: SheetMark,
   },
 ];
 

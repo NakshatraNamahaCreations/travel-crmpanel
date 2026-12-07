@@ -6,6 +6,7 @@ import { channelMeta } from '../../config/leadChannels.js';
 import ChannelBadge, { ChannelIcon } from '../../components/leads/ChannelBadge.jsx';
 import WeeklyChannelChart from '../../components/leads/WeeklyChannelChart.jsx';
 import LeadJourneyDrawer from '../../components/leads/LeadJourneyDrawer.jsx';
+import ImportLeadsMenu from '../../components/leads/ImportLeadsMenu.jsx';
 import { cn } from '../../lib/cn.js';
 
 const RANGES = [
@@ -90,6 +91,7 @@ export default function LeadSourcesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ImportLeadsMenu />
           <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
             {RANGES.map((r) => (
               <button

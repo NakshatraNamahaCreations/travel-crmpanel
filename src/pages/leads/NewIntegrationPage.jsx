@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight, FileSpreadsheet } from 'lucide-react';
 import { INTEGRATION_KINDS } from '../../components/leads/IntegrationLogo.jsx';
 
 function KindCard({ kind }) {
@@ -42,6 +42,7 @@ export function PageBar({ title, crumbs, backTo = '/leads/integrations', right }
 
 export default function NewIntegrationPage() {
   const platform = INTEGRATION_KINDS.filter((k) => k.group === 'platform');
+  const sheet = INTEGRATION_KINDS.filter((k) => k.group === 'sheet');
 
   return (
     <div>
@@ -53,6 +54,24 @@ export default function NewIntegrationPage() {
             <p className="mt-1 text-[13px] text-slate-500">Use the official integrations to bring leads from following Ads platforms.</p>
             <div className="mt-6 grid gap-5 md:grid-cols-2">
               {platform.map((k) => <KindCard key={k.type} kind={k} />)}
+            </div>
+          </section>
+          <section className="mt-10">
+            <h2 className="text-h2 text-slate-900">Import from Excel or Google Sheets</h2>
+            <p className="mt-1 text-[13px] text-slate-500">Upload a file once, or link a sheet that keeps sending its new rows.</p>
+            <div className="mt-6 grid gap-5 md:grid-cols-2">
+              {sheet.map((k) => <KindCard key={k.type} kind={k} />)}
+              <Link
+                to="/trips/upload"
+                className="group flex w-full items-center gap-5 rounded-xl border border-slate-200 bg-white px-5 py-4 text-left transition-all hover:border-brand-300 hover:shadow-md"
+              >
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"><FileSpreadsheet className="h-6 w-6" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-h4 text-slate-900">Upload Excel / CSV file</span>
+                  <span className="mt-0.5 block text-[13px] text-slate-500">One-time import of a .xlsx or .csv file</span>
+                </span>
+                <ChevronRight className="h-5 w-5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-500" />
+              </Link>
             </div>
           </section>
         </div>

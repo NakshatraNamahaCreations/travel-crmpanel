@@ -8,6 +8,7 @@ export const LEAD_CHANNELS = [
   { key: 'blog', label: 'Blog articles', description: 'Readers of your travel blog', icon: 'B', color: '#eda100' },
   { key: 'referral', label: 'Referrals', description: 'Other websites and partners', icon: 'R', color: '#e87ba4' },
   { key: 'offline', label: 'WhatsApp, SMS & Offline', description: 'Broadcasts, flyers, QR codes', icon: 'W', color: '#6250d6' },
+  { key: 'import', label: 'Excel / Google Sheet', description: 'Uploaded file or a linked Google Sheet', icon: 'X', color: '#0f9d58' },
   { key: 'direct', label: 'Direct / Unknown', description: 'Typed your URL, or no tracking', icon: 'D', color: '#64748b' },
 ];
 

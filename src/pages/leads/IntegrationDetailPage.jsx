@@ -119,6 +119,7 @@ function LeadsTab({ it }) {
 
   const sourceLabel = (r) => {
     if (it.type === 'google_ads') return 'Google Ads';
+    if (it.type === 'google_sheet') return 'Google Sheet';
     if (it.type === 'meta') return r.platform || 'Facebook';
     return r.platform && r.platform !== 'api' ? r.platform : r.source || 'API';
   };
@@ -324,6 +325,93 @@ function GoogleSetup({ it }) {
         ['"Send test data" fails in Google Ads', 'Copy the Webhook URL and Key again from above and check there are no extra spaces.'],
         ['Test works but real leads don’t come', 'Make sure this integration is not Paused, and that you clicked Save on the lead form in Google Ads.'],
         ['Leads come from one form but not another', 'The other form has no webhook yet — repeat steps 1–4 for it.'],
+      ]} />
+    </ol>
+  );
+}
+
+function SheetSetup({ it, canEdit }) {
+  const qc = useQueryClient();
+  const s = it.sheet || {};
+  const [url, setUrl] = useState(s.url || '');
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['integration', it._id] });
+    qc.invalidateQueries({ queryKey: ['integration-leads', it._id] });
+  };
+  const syncMut = useMutation({
+    mutationFn: () => integrationsApi.sheetSync(it._id),
+    onSuccess: (r) => {
+      toast.success(r.created || r.merged
+        ? `${r.created} new lead${r.created === 1 ? '' : 's'}${r.merged ? `, ${r.merged} merged into existing trips` : ''}`
+        : 'No new rows in the sheet');
+      if (r.failed) toast.error(`${r.failed} row(s) skipped: ${r.errors?.[0] || 'no phone or email'}`, { duration: 7000 });
+      refresh();
+    },
+    onError: (e) => { toast.error(errText(e), { duration: 8000 }); refresh(); },
+  });
+  const linkMut = useMutation({
+    mutationFn: () => integrationsApi.update(it._id, { sheet: { url: url.trim() } }),
+    onSuccess: () => { toast.success('Sheet link updated'); refresh(); },
+    onError: (e) => toast.error(errText(e), { duration: 8000 }),
+  });
+
+  return (
+    <ol className="space-y-5">
+      {s.lastError ? (
+        <li className="flex gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800">
+          <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div><p className="font-semibold">The sheet could not be read</p><p className="mt-0.5">{s.lastError}</p></div>
+        </li>
+      ) : (
+        <li className="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-900">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            {it.isActive ? 'Live: the sheet is read every 5 minutes; each new row becomes a lead.' : 'Paused: the sheet is not being read.'}
+            {s.lastSyncAt && <> Last read <b>{ago(s.lastSyncAt)}</b>, {s.lastRowCount ?? 0} rows.</>}
+          </p>
+        </li>
+      )}
+
+      <Step n={1} title="Sheet link">
+        <div className="flex flex-wrap gap-2">
+          <input className="input min-w-[260px] flex-1 text-[13px]" value={url} onChange={(e) => setUrl(e.target.value)} disabled={!canEdit} placeholder="https://docs.google.com/spreadsheets/d/…" />
+          {canEdit && url.trim() !== (s.url || '') && (
+            <button type="button" className="btn-secondary" disabled={linkMut.isPending || !url.trim()} onClick={() => linkMut.mutate()}>
+              {linkMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save link
+            </button>
+          )}
+          {s.url && <a href={s.url} target="_blank" rel="noreferrer" className="btn-secondary">Open sheet</a>}
+        </div>
+        <p>The sheet must be shared as <b>Anyone with the link › Viewer</b> (Share › General access).</p>
+      </Step>
+
+      <Step n={2} title="Columns">
+        {(s.headers || []).length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {s.headers.map((h) => <span key={h} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[12px] text-slate-700">{h}</span>)}
+          </div>
+        ) : <p>Not read yet.</p>}
+        <p>
+          Recognised automatically: <b>Name</b>, <b>Phone / Mobile / WhatsApp</b>, <b>Email</b>, <b>Destination</b>, <b>Travel date</b>,
+          <b> Nights</b>, <b>Adults</b>, <b>Children</b>, <b>City</b>, <b>Message / Notes</b>. Every other column is kept on the lead as a note.
+          Each row needs a phone number or an email.
+        </p>
+      </Step>
+
+      <Step n={3} title="Read now">
+        <p>New rows come in by themselves within 5 minutes. To bring them in straight away:</p>
+        {canEdit && (
+          <button type="button" className="btn-primary mt-2" disabled={syncMut.isPending || !it.isActive} onClick={() => syncMut.mutate()}>
+            {syncMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Read sheet now
+          </button>
+        )}
+      </Step>
+
+      <Help items={[
+        ['"Google did not share the file"', 'In the sheet click Share › General access › Anyone with the link › Viewer. Then click Read sheet now.'],
+        ['A row did not come in', 'The row needs a phone number or an email. Fix it in the sheet; it is picked up on the next read.'],
+        ['The same person is in two rows', 'Like every other source, a repeat enquiry within 30 days is merged into the existing trip instead of making a new one.'],
+        ['I edited a row that already came in', 'Changing the name, phone or email makes it count as a new row. Other columns can be changed freely.'],
       ]} />
     </ol>
   );
@@ -655,9 +743,11 @@ function ActionsMenu({ it, onToggle, onRotate, onDelete }) {
           <button type="button" className={item} onClick={() => { setOpen(false); onToggle(); }}>
             {it.isActive ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />} {it.isActive ? 'Pause integration' : 'Resume integration'}
           </button>
-          <button type="button" className={item} onClick={() => { setOpen(false); onRotate(); }}>
-            <RefreshCw className="h-4 w-4" /> Regenerate URL &amp; key
-          </button>
+          {it.type !== 'google_sheet' && (
+            <button type="button" className={item} onClick={() => { setOpen(false); onRotate(); }}>
+              <RefreshCw className="h-4 w-4" /> Regenerate URL &amp; key
+            </button>
+          )}
           <button type="button" className={cn(item, 'text-red-600 hover:bg-red-50')} onClick={() => { setOpen(false); onDelete(); }}>
             <Trash2 className="h-4 w-4" /> Delete integration
           </button>
@@ -734,6 +824,11 @@ export default function IntegrationDetailPage() {
 
   const m = it.meta || {};
   const statusChip = (() => {
+    if (it.type === 'google_sheet') {
+      return it.sheet?.lastError
+        ? <Chip className="border-red-200 bg-red-50 text-red-700">Can't read the sheet</Chip>
+        : <Chip className="border-emerald-200 bg-emerald-50 text-emerald-700">Reading every 5 min{it.sheet?.lastSyncAt ? ` · last ${ago(it.sheet.lastSyncAt)}` : ''}</Chip>;
+    }
     if (it.type === 'meta') {
       return m.connected
         ? <Chip className="border-emerald-200 bg-emerald-50 text-emerald-700">Connected · {(m.pages || []).filter((p) => p.enabled).length} page(s)</Chip>
@@ -783,7 +878,7 @@ export default function IntegrationDetailPage() {
           )}
         </div>
 
-        {it.publicBaseIsLocal && (
+        {it.publicBaseIsLocal && it.type !== 'google_sheet' && (
           <div className="mb-5 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
@@ -815,6 +910,7 @@ export default function IntegrationDetailPage() {
           <div className="card max-w-4xl">
             {it.type === 'google_ads' && <GoogleSetup it={it} />}
             {it.type === 'meta' && <MetaSetup it={it} canEdit={canEdit} />}
+            {it.type === 'google_sheet' && <SheetSetup it={it} canEdit={canEdit} />}
           </div>
         )}
         {activeTab === 'settings' && <SettingsTab it={it} canEdit={canEdit} />}

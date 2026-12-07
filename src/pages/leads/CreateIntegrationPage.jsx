@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { AlertTriangle, ExternalLink, Loader2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Search } from 'lucide-react';
 import { integrationsApi } from '../../api/integrations.js';
-import { kindForSlug, GoogleAdsMark, MetaMark } from '../../components/leads/IntegrationLogo.jsx';
+import { kindForSlug, GoogleAdsMark, MetaMark, SheetMark } from '../../components/leads/IntegrationLogo.jsx';
 import { PageBar } from './NewIntegrationPage.jsx';
 
 const errText = (e) => e?.response?.data?.message || e?.message || 'Something went wrong';
@@ -68,6 +68,100 @@ function GoogleAbout() {
             For your website or landing pages, use <Link to="/leads/capture" className="font-semibold underline">Lead Capture</Link> instead.
           </p>
         </div>
+      </div>
+    </>
+  );
+}
+
+const FIELD_LABEL = {
+  name: 'Name', phone: 'Phone', email: 'Email', destination: 'Destination', startDate: 'Travel date',
+  nights: 'Nights', adults: 'Adults', children: 'Children', city: 'City', message: 'Message',
+};
+
+function SheetDetails({ form, set }) {
+  const [preview, setPreview] = useState(null);
+  const checkMut = useMutation({
+    mutationFn: () => integrationsApi.sheetPreview(form.sheetUrl.trim()),
+    onSuccess: (p) => { setPreview(p); set({ checked: form.sheetUrl.trim() }); },
+    onError: (e) => { setPreview(null); set({ checked: '' }); toast.error(errText(e), { duration: 9000 }); },
+  });
+  const ok = preview && form.checked === form.sheetUrl.trim();
+  const hasContact = ok && (preview.mappedFields.includes('phone') || preview.mappedFields.includes('email'));
+
+  return (
+    <>
+      <div className="flex gap-5">
+        <SheetMark className="h-12 w-12 shrink-0" />
+        <div>
+          <h2 className="text-h2 text-slate-900">Leads from a Google Sheet</h2>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">
+            Paste the link of a Google Sheet, or of an Excel / CSV file on Google Drive. Every row becomes a lead, and rows added
+            later (by your team, a Google Form, Zapier, a vendor…) come in by themselves within 5 minutes.
+          </p>
+          <p className="mt-4 text-[13px] font-semibold text-slate-900">Before you paste</p>
+          <ol className="mt-1.5 list-decimal space-y-1.5 pl-5 text-[13px] leading-relaxed text-slate-700">
+            <li>Open the sheet › <b>Share</b> › General access: <Hl>Anyone with the link</Hl> › <b>Viewer</b> › <b>Copy link</b>.</li>
+            <li>Row 1 holds the column names, e.g. <b>Name</b>, <b>Phone</b>, <b>Email</b>, <b>Destination</b>, <b>Travel date</b>, <b>Adults</b>, <b>Nights</b>.</li>
+            <li>Leads are read from the first tab (or the tab open when you copied the link).</li>
+          </ol>
+        </div>
+      </div>
+
+      <div className="mt-7 space-y-3">
+        <label className="label">Sheet or Drive link</label>
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="input min-w-[260px] flex-1 text-[13px]"
+            value={form.sheetUrl}
+            onChange={(e) => set({ sheetUrl: e.target.value })}
+            placeholder="https://docs.google.com/spreadsheets/d/…/edit"
+          />
+          <button type="button" className="btn-secondary" disabled={!form.sheetUrl.trim() || checkMut.isPending} onClick={() => checkMut.mutate()}>
+            {checkMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Check link
+          </button>
+        </div>
+
+        {ok && (
+          <div className={`rounded-xl border px-4 py-3 text-[13px] ${hasContact ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+            <p className="flex items-center gap-2 font-semibold">
+              {hasContact ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+              Found {preview.rowCount} row{preview.rowCount === 1 ? '' : 's'}
+              {preview.withoutContact > 0 && <span className="font-normal">· {preview.withoutContact} without phone or email (skipped)</span>}
+            </p>
+            <p className="mt-1.5">
+              Columns understood: {preview.mappedFields.length
+                ? preview.mappedFields.map((f) => <b key={f} className="mr-1.5 inline-block">{FIELD_LABEL[f] || f}</b>)
+                : <b>none</b>}
+            </p>
+            {!hasContact && <p className="mt-1">No <b>Phone</b> or <b>Email</b> column was found. Name one of the columns "Phone" or "Email".</p>}
+            {preview.sample?.length > 0 && (
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-left text-[12px]">
+                  <thead><tr className="text-slate-500"><th className="pr-4 font-medium">Name</th><th className="pr-4 font-medium">Phone</th><th className="pr-4 font-medium">Email</th><th className="pr-4 font-medium">Destination</th></tr></thead>
+                  <tbody>
+                    {preview.sample.map((r, i) => (
+                      <tr key={i} className="text-slate-800"><td className="pr-4">{r.name || '—'}</td><td className="pr-4">{r.phone || '—'}</td><td className="pr-4">{r.email || '—'}</td><td className="pr-4">{r.destination || '—'}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {ok && preview.rowCount > 0 && (
+          <div className="space-y-2 rounded-xl border border-slate-200 px-4 py-3 text-[13px]">
+            <p className="font-semibold text-slate-900">Rows already in the sheet</p>
+            <label className="flex cursor-pointer items-start gap-2">
+              <input type="radio" className="mt-0.5" checked={form.importExisting} onChange={() => set({ importExisting: true })} />
+              <span>Import all {preview.rowCount} now, and new rows from then on</span>
+            </label>
+            <label className="flex cursor-pointer items-start gap-2">
+              <input type="radio" className="mt-0.5" checked={!form.importExisting} onChange={() => set({ importExisting: false })} />
+              <span>Skip them: only rows added from now on become leads <span className="text-slate-500">(they are already in the CRM)</span></span>
+            </label>
+          </div>
+        )}
       </div>
     </>
   );
@@ -145,6 +239,9 @@ export default function CreateIntegrationPage() {
     description: kind?.defaultDescription || '',
     appId: '',
     appSecret: '',
+    sheetUrl: '',
+    checked: '',
+    importExisting: true,
   });
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
@@ -154,9 +251,17 @@ export default function CreateIntegrationPage() {
       name: form.name.trim(),
       description: form.description.trim(),
       ...(kind.type === 'meta' ? { meta: { appId: form.appId, appSecret: form.appSecret } } : {}),
+      ...(kind.type === 'google_sheet' ? { sheet: { url: form.sheetUrl.trim(), importExisting: form.importExisting } } : {}),
     }),
     onSuccess: (row) => {
       qc.invalidateQueries({ queryKey: ['integrations'] });
+      if (row.type === 'google_sheet') {
+        const f = row.firstSync || {};
+        if (f.error) toast.error(f.error, { duration: 8000 });
+        else toast.success(f.created || f.merged ? `Sheet linked: ${f.created} new lead${f.created === 1 ? '' : 's'}${f.merged ? `, ${f.merged} merged` : ''}` : 'Sheet linked: new rows will come in automatically');
+        navigate(`/leads/integrations/${row._id}?tab=${f.created ? 'leads' : 'setup'}`, { replace: true });
+        return;
+      }
       toast.success('Integration saved — finish the setup');
       navigate(`/leads/integrations/${row._id}?tab=setup`, { replace: true });
     },
@@ -165,7 +270,9 @@ export default function CreateIntegrationPage() {
 
   if (!kind) return <Navigate to="/leads/integrations/new" replace />;
 
-  const missing = !form.name.trim() || (kind.type === 'meta' && (!form.appId || !form.appSecret));
+  const missing = !form.name.trim()
+    || (kind.type === 'meta' && (!form.appId || !form.appSecret))
+    || (kind.type === 'google_sheet' && (!form.sheetUrl.trim() || form.checked !== form.sheetUrl.trim()));
   const isMeta = kind.type === 'meta';
 
   const details = (
@@ -200,6 +307,7 @@ export default function CreateIntegrationPage() {
           className={`mx-auto rounded-xl border border-slate-200 bg-white px-6 py-7 shadow-soft sm:px-10 ${isMeta ? 'max-w-7xl' : 'max-w-4xl'}`}
         >
           {kind.type === 'google_ads' && <><GoogleAbout /><div className="mt-8 space-y-6">{details}</div></>}
+          {kind.type === 'google_sheet' && <><SheetDetails form={form} set={set} /><div className="mt-8 space-y-6">{details}</div></>}
           {isMeta && (
             <>
               <MetaAppDetails form={form} set={set} />
@@ -217,7 +325,7 @@ export default function CreateIntegrationPage() {
           <hr className="my-8 border-slate-200" />
           <div className="flex gap-3">
             <button type="submit" className="btn-primary" disabled={missing || createMut.isPending}>
-              {createMut.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Save Details
+              {createMut.isPending && <Loader2 className="h-4 w-4 animate-spin" />} {kind.type === 'google_sheet' ? 'Link sheet' : 'Save Details'}
             </button>
             <Link to="/leads/integrations/new" className="btn-secondary">Cancel</Link>
           </div>

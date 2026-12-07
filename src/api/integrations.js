@@ -16,6 +16,9 @@ export const integrationsApi = {
   metaConnectUrl: (id) => api.get(`/integrations/${id}/meta/connect-url`).then((r) => r.data.data),
   metaRefresh: (id) => api.post(`/integrations/${id}/meta/refresh`).then((r) => r.data.data),
   metaTogglePage: (id, pageId, enabled) => api.patch(`/integrations/${id}/meta/pages/${pageId}`, { enabled }).then((r) => r.data.data),
+  // Google Sheet / Drive link: check a link before saving, and read the sheet now.
+  sheetPreview: (url) => api.post('/integrations/sheet/preview', { url }).then((r) => r.data.data),
+  sheetSync: (id) => api.post(`/integrations/${id}/sheet/sync`).then((r) => r.data.data),
   metaSync: (id, days) => api.post(`/integrations/${id}/meta/sync`, days ? { days } : {}).then((r) => r.data.data),
 };
 
