@@ -503,23 +503,23 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
         </p>
         <div className="space-y-4">
           {(pkg.hotels || []).map((h, i) => (
-            <div key={i} className={cn('rounded-xl border p-4', h.isAlternative ? 'border-dashed border-amber-300 bg-amber-50/30' : 'border-slate-200')}>
+            <div key={i} className={cn('hotel-card rounded-xl border p-4', h.isAlternative ? 'border-dashed border-amber-300 bg-amber-50/30' : 'border-slate-200')}>
               {h.isAlternative && (
                 <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-amber-700">
                   <Copy size={12} /> Alternative option — same night(s), guest picks this hotel OR the one above. The package bills the highest-priced option.
                 </p>
               )}
-              <div className="grid gap-5 lg:grid-cols-[1fr_330px]">
+              <div className="hotel-split">
                 {/* ---- Left: hotel details ---- */}
-                <div className="lg:border-r lg:border-slate-100 lg:pr-5">
-                  {/* Sembark mobile layout: Stay Nights and Hotel full width,
-                      Meal Plan and Room Type side by side. */}
-                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <div className="col-span-2 sm:col-span-1">
+                <div className="hotel-left min-w-0">
+                  {/* Fields wrap by the card's own width (see .hotel-fields in index.css), so
+                      they stay readable beside the PDF preview as well as on a phone. */}
+                  <div className="hotel-fields">
+                    <div className="min-w-0">
                       <label className="label">Stay Nights</label>
                       <NightSelect nights={nights} startDate={startDate} value={h.nights || []} onToggle={(n) => toggleNight(i, n)} disabledNights={nightsTakenByOthers(i)} />
                     </div>
-                    <div className="col-span-2 sm:col-span-1">
+                    <div className="min-w-0">
                       <label className="label">Hotel</label>
                       <div className="flex gap-1.5">
                         <div className="min-w-0 flex-1">
@@ -534,7 +534,7 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
                       </div>
                       {!h.hotel && <RequiredHint>Hotel field is required</RequiredHint>}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="label">Meal Plan</label>
                       <AsyncSelect
                         loadOptions={async (s) => {
@@ -558,7 +558,7 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
                       />
                       {!h.mealPlan && <RequiredHint>Meal Plan field is required</RequiredHint>}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="label">Room Type</label>
                       <AsyncSelect
                         loadOptions={async (s) => {
@@ -578,7 +578,7 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
                     </div>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  <div className="hotel-nums">
                     <Num label="Pax/room (WoEB)" value={h.paxPerRoom} onChange={(v) => setHotel(i, { paxPerRoom: v })} />
                     {/* Extra beds only make sense inside rooms — zero & lock them until rooms ≥ 1. */}
                     <Num label="No. of rooms" value={h.rooms} onChange={(v) => setHotel(i, v > 0 ? { rooms: v } : { rooms: v, aweb: 0, cweb: 0, cnb: 0 })} />
@@ -1286,7 +1286,11 @@ function Num({ label, value, onChange, disabled = false, title }) {
 }
 
 function RequiredHint({ children }) {
-  return <p className="mt-1 inline-block rounded-md bg-red-500 px-2 py-0.5 text-[11px] font-medium text-white">{children}</p>;
+  return (
+    <p className="mt-1 flex items-center gap-1.5 text-[11.5px] font-medium text-red-600">
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />{children}
+    </p>
+  );
 }
 
 // Per-component selling-price editor (matches Sembark's "Given Price" modal).

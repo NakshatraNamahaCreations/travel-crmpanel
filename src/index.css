@@ -230,3 +230,16 @@
     margin: 10mm;
   }
 }
+
+/* Quote builder hotel card. It sits beside the live PDF preview, so its columns follow the
+   card's own width, not the window's: with the preview open a 1440px window leaves the card
+   ~1000px, and four fields plus the price table squeezed into it until each box was a sliver. */
+.hotel-card { container-type: inline-size; }
+.hotel-split { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+.hotel-fields { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.hotel-nums { display: grid; gap: 0.5rem; margin-top: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.hotel-nums .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (min-width: 980px) {
+  .hotel-split { grid-template-columns: minmax(0, 1fr) 330px; }
+  .hotel-split > .hotel-left { border-right: 1px solid rgb(241 245 249); padding-right: 1.25rem; }
+}
