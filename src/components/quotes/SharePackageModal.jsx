@@ -2,12 +2,14 @@ import { saveDocument, tripRef } from '../../lib/pdfFallback.js';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { MessageCircle, Mail, Copy, Download, Send, FileText, Loader2 } from 'lucide-react';
+import { MessageCircle, Mail, Copy, Download, Send, FileText, Loader2, Lock, User } from 'lucide-react';
 import { quotesApi } from '../../api/quotes.js';
+import { usersApi } from '../../api/masterData.js';
 import { company } from '../../config/company.js';
 import { cn } from '../../lib/cn.js';
 import {
   buildWhatsAppText, whatsappToHtml, buildEmailHtml, emailHtmlToWordDoc,
+  buildTeamWhatsAppText, buildTeamEmailHtml,
 } from '../../lib/shareContent.js';
 
 function Toggle({ checked, onChange, label }) {
@@ -16,6 +18,32 @@ function Toggle({ checked, onChange, label }) {
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600" />
       {label}
     </label>
+  );
+}
+
+// Pick a team member (fills their number / email) or type one in.
+function TeamRecipient({ users, onPick, value, onChange, placeholder, type, grow = false }) {
+  return (
+    <div className={cn('flex min-w-0 items-center gap-2', grow ? 'flex-1' : '')}>
+      <select
+        className="input w-44 shrink-0 py-1.5 text-xs"
+        defaultValue=""
+        onChange={(e) => onPick(e.target.value)}
+        aria-label="Team member"
+      >
+        <option value="" disabled>Choose team member…</option>
+        {users.filter((u) => u.isActive !== false).map((u) => (
+          <option key={u._id} value={u._id}>{u.name}{u.role ? ` (${u.role})` : ''}</option>
+        ))}
+      </select>
+      <input
+        type={type}
+        className="input min-w-[180px] flex-1 py-1.5 text-xs"
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
   );
 }
 
@@ -43,8 +71,14 @@ const downloadBlob = (blob, filename) => saveDocument(blob, filename);
 
 export default function SharePackageModal({ quoteId, open, onClose }) {
   const [tab, setTab] = useState('whatsapp');
-  const [wa, setWa] = useState({ hideTotalPrice: false, includeItinerary: false, attachPdf: false });
-  const [em, setEm] = useState({ removeItinerary: false, removeTerms: false, removeTransports: false, attachPdf: false });
+  // Who the message is for. Customer: the trip without any amounts. Sales team: the internal
+  // brief with costing, profit and the day-wise plan, sent only to a team member.
+  const [audience, setAudience] = useState('customer');
+  const team = audience === 'team';
+  const [wa, setWa] = useState({ hideTotalPrice: true, includeItinerary: false, attachPdf: false });
+  const [em, setEm] = useState({ removeItinerary: false, removeTerms: false, removeTransports: false, attachPdf: false, hidePrices: true });
+  const [teamPhone, setTeamPhone] = useState('');
+  const [teamEmail, setTeamEmail] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
   const [toEmail, setToEmail] = useState('');
   const [emailBusy, setEmailBusy] = useState(false);
@@ -63,25 +97,42 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
     staleTime: 5 * 60 * 1000,
   });
 
+  const { data: teamUsers = [] } = useQuery({
+    queryKey: ['users', 'share-team'],
+    queryFn: () => usersApi.search('', 100),
+    enabled: open && team,
+    staleTime: 5 * 60 * 1000,
+  });
+
   const waText = useMemo(() => {
     if (!q) return '';
-    let t = buildWhatsAppText(q, wa);
+    let t = team ? buildTeamWhatsAppText(q) : buildWhatsAppText(q, wa);
     if (wa.attachPdf) t += '\n\n📄 A detailed PDF itinerary is attached for your reference.';
     return t;
-  }, [q, wa]);
+  }, [q, wa, team]);
 
   const emailHtml = useMemo(() => {
     if (!q) return '';
-    let h = buildEmailHtml(q, em);
+    let h = team ? buildTeamEmailHtml(q) : buildEmailHtml(q, em);
     if (em.attachPdf) h += '<p style="color:#6b7280;font-size:11px;margin-top:8px">📎 A detailed PDF itinerary is attached for your reference.</p>';
     return h;
-  }, [q, em]);
+  }, [q, em, team]);
 
   if (!open) return null;
 
   const guest = q?.query?.guest || {};
   const phone = guest.phones?.[0];
-  const waNum = phone ? `${phone.countryCode || '91'}${phone.number || ''}`.replace(/\D/g, '') : '';
+  const guestNum = phone ? `${phone.countryCode || '91'}${phone.number || ''}`.replace(/\D/g, '') : '';
+  // The sales-team copy goes only to the team member chosen here, never to the guest.
+  const teamDigits = teamPhone.replace(/\D/g, '');
+  const teamNum = teamDigits.length === 10 ? `91${teamDigits}` : teamDigits;
+  const waNum = team ? teamNum : guestNum;
+  const pickTeamMember = (id) => {
+    const u = teamUsers.find((x) => x._id === id);
+    if (!u) return;
+    setTeamPhone(u.phone || '');
+    setTeamEmail(u.email || '');
+  };
   const num = q?.quoteNumber || q?.query?.queryNumber || '';
   // Files are named after the trip's reference ID: GA002-Quotation.pdf
   const ref = tripRef(q?.query) || `Quote-${num}`;
@@ -103,12 +154,13 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
   };
 
   const sendWhatsAppApi = async () => {
-    if (!waNum) return toast.error('No guest phone on file');
+    if (!waNum) return toast.error(team ? 'Choose a team member or enter their WhatsApp number' : 'No guest phone on file');
     try {
       setWaApiBusy(true);
       const r = await quotesApi.shareWhatsApp(quoteId, {
         phone: waNum,
         text: waText,
+        internal: team,
         // Without this the server sends text only, and the message's own "PDF is attached"
         // line is a lie to the guest.
         attachPdf: wa.attachPdf,
@@ -138,11 +190,11 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
   };
 
   const sendEmail = async () => {
-    const to = (toEmail || guest.email || '').trim();
-    if (!to) return toast.error('Enter a recipient email address');
+    const to = (team ? teamEmail : (toEmail || guest.email || '')).trim();
+    if (!to) return toast.error(team ? 'Choose a team member or enter their email' : 'Enter a recipient email address');
     try {
       setEmailBusy(true);
-      await quotesApi.shareEmail(quoteId, { email: to, html: emailHtml, attachPdf: em.attachPdf });
+      await quotesApi.shareEmail(quoteId, { email: to, html: emailHtml, attachPdf: em.attachPdf, internal: team });
       toast.success(`Email sent to ${to}`);
     } catch (e) {
       toast.error(e.message || 'Could not send the email');
@@ -158,6 +210,31 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
           <h3 className="font-semibold text-slate-900">Share Package</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700">✕</button>
+        </div>
+
+        {/* Who it is for */}
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 px-5 py-2.5">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            {[
+              { k: 'customer', label: 'For customer', icon: User },
+              { k: 'team', label: 'For sales team', icon: Lock },
+            ].map((a) => (
+              <button
+                key={a.k}
+                type="button"
+                onClick={() => setAudience(a.k)}
+                className={cn('inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12.5px] font-semibold transition',
+                  audience === a.k ? (a.k === 'team' ? 'bg-amber-500 text-white' : 'bg-brand-600 text-white') : 'text-slate-600 hover:bg-slate-50')}
+              >
+                <a.icon size={13} /> {a.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-[12px] text-slate-500">
+            {team
+              ? 'Internal brief: costing, profit and day-wise destination plan. Sent only to the team member you choose.'
+              : 'Trip details for the guest, without amounts.'}
+          </span>
         </div>
 
         {/* Tabs */}
@@ -180,9 +257,15 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
           <div>
             {/* Toggle bar */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 bg-slate-50 px-5 py-2.5">
-              <span className="text-xs text-slate-400">Use toggles to customise the content according to your needs.</span>
-              <Toggle checked={wa.hideTotalPrice} onChange={(v) => setWa((s) => ({ ...s, hideTotalPrice: v }))} label="Hide Total Price" />
-              <Toggle checked={wa.includeItinerary} onChange={(v) => setWa((s) => ({ ...s, includeItinerary: v }))} label="Itinerary" />
+              {team ? (
+                <TeamRecipient users={teamUsers} onPick={pickTeamMember} value={teamPhone} onChange={setTeamPhone} placeholder="Team member's WhatsApp number" type="tel" />
+              ) : (
+                <>
+                  <span className="text-xs text-slate-400">Use toggles to customise the content according to your needs.</span>
+                  <Toggle checked={!wa.hideTotalPrice} onChange={(v) => setWa((s) => ({ ...s, hideTotalPrice: !v }))} label="Show Price" />
+                  <Toggle checked={wa.includeItinerary} onChange={(v) => setWa((s) => ({ ...s, includeItinerary: v }))} label="Itinerary" />
+                </>
+              )}
               <Toggle checked={wa.attachPdf} onChange={(v) => setWa((s) => ({ ...s, attachPdf: v }))} label="PDF" />
               <button onClick={downloadPdf} disabled={pdfBusy} className="btn-secondary ml-auto text-xs">
                 {pdfBusy ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />} Download PDF
@@ -220,20 +303,29 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
               <button onClick={() => navigator.clipboard.writeText(waText).then(() => toast.success('Copied'), () => toast.error('Copy failed'))} className="btn-secondary text-sm">
                 <Copy size={14} /> Copy
               </button>
-              {!waNum && <span className="text-xs text-amber-600">No guest phone on file — opens WhatsApp without a recipient.</span>}
+              {!waNum && (
+                <span className="text-xs text-amber-600">
+                  {team ? 'Choose a team member above to send the internal brief.' : 'No guest phone on file — opens WhatsApp without a recipient.'}
+                </span>
+              )}
             </div>
           </div>
         ) : (
           <div>
             {/* Toggle bar */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 bg-slate-50 px-5 py-2.5">
-              <Toggle checked={em.removeItinerary} onChange={(v) => setEm((s) => ({ ...s, removeItinerary: v }))} label="Remove Itinerary" />
-              <Toggle checked={em.removeTerms} onChange={(v) => setEm((s) => ({ ...s, removeTerms: v }))} label="Remove Terms" />
-              <Toggle checked={em.removeTransports} onChange={(v) => setEm((s) => ({ ...s, removeTransports: v }))} label="Remove Transports & Activities" />
+              {!team && (
+                <>
+                  <Toggle checked={!em.hidePrices} onChange={(v) => setEm((s) => ({ ...s, hidePrices: !v }))} label="Show Price" />
+                  <Toggle checked={em.removeItinerary} onChange={(v) => setEm((s) => ({ ...s, removeItinerary: v }))} label="Remove Itinerary" />
+                  <Toggle checked={em.removeTerms} onChange={(v) => setEm((s) => ({ ...s, removeTerms: v }))} label="Remove Terms" />
+                  <Toggle checked={em.removeTransports} onChange={(v) => setEm((s) => ({ ...s, removeTransports: v }))} label="Remove Transports & Activities" />
+                </>
+              )}
               <Toggle checked={em.attachPdf} onChange={(v) => setEm((s) => ({ ...s, attachPdf: v }))} label="PDF" />
               <div className="ml-auto flex gap-2">
                 <button onClick={() => copyRichHtml(emailHtml)} className="btn-secondary text-xs"><Copy size={13} /> Copy</button>
-                <button onClick={() => downloadBlob(new Blob([emailHtmlToWordDoc(emailHtml)], { type: 'application/msword' }), `${ref}-Quotation.doc`)} className="btn-secondary text-xs">
+                <button onClick={() => downloadBlob(new Blob([emailHtmlToWordDoc(emailHtml)], { type: 'application/msword' }), team ? `${ref}-Sales-Brief.doc` : `${ref}-Quotation.doc`)} className="btn-secondary text-xs">
                   <Download size={13} /> Word
                 </button>
               </div>
@@ -244,13 +336,17 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
             </div>
             {/* Footer: send */}
             <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 px-5 py-3">
-              <input
-                type="email"
-                className="input min-w-[220px] flex-1 py-2 text-sm"
-                placeholder={guest.email || 'guest@email.com'}
-                value={toEmail}
-                onChange={(e) => setToEmail(e.target.value)}
-              />
+              {team ? (
+                <TeamRecipient users={teamUsers} onPick={pickTeamMember} value={teamEmail} onChange={setTeamEmail} placeholder="Team member's email" type="email" grow />
+              ) : (
+                <input
+                  type="email"
+                  className="input min-w-[220px] flex-1 py-2 text-sm"
+                  placeholder={guest.email || 'guest@email.com'}
+                  value={toEmail}
+                  onChange={(e) => setToEmail(e.target.value)}
+                />
+              )}
               <button
                 onClick={sendEmail}
                 disabled={emailBusy}
@@ -258,7 +354,7 @@ export default function SharePackageModal({ quoteId, open, onClose }) {
               >
                 {emailBusy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Send Email
               </button>
-              {!guest.email && !toEmail && (
+              {!team && !guest.email && !toEmail && (
                 <span className="w-full text-xs text-amber-600">No guest email on file — enter the recipient above.</span>
               )}
             </div>

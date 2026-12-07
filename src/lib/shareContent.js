@@ -84,7 +84,8 @@ export function buildWhatsAppText(q, { hideTotalPrice = false, includeItinerary 
       L.push(`Total Price (${b.cur}): *${inr(pkg.sellingPrice)} /-* ${pkg.taxApplied ? `(inc. ${pkg.taxName || 'GST'})` : '(exc. GST)'}`);
     }
     L.push(`👉 Book Now: ${bookingLink(q, i)}`);
-    L.push(`Pay Just ${b.cur} ${inr(firstInstalment(pkg))} as First instalment`);
+    // The instalment is an amount too: a message sent without prices must not carry it.
+    if (!hideTotalPrice) L.push(`Pay Just ${b.cur} ${inr(firstInstalment(pkg))} as First instalment`);
     L.push('_Multiple Payments Options (UPI, DC, CC, NB etc.)_', '');
 
     L.push('🏨 *Hotels*');
@@ -162,7 +163,7 @@ const band = (txt) => `<tr><td colspan="5" style="background:#dbeafe;color:#1e3a
 const th = (txt) => `<th style="background:#eff6ff;color:#1e40af;border:1px solid #dbeafe;padding:6px 8px;font-size:11px;text-align:left">${esc(txt)}</th>`;
 const td = (html, extra = '') => `<td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:12px;${extra}">${html}</td>`;
 
-export function buildEmailHtml(q, { removeItinerary = false, removeTerms = false, removeTransports = false } = {}) {
+export function buildEmailHtml(q, { removeItinerary = false, removeTerms = false, removeTransports = false, hidePrices = false } = {}) {
   const b = basics(q);
   const out = [];
 
@@ -233,9 +234,11 @@ export function buildEmailHtml(q, { removeItinerary = false, removeTerms = false
     out.push('</table>');
     // Prices + Book Now
     out.push('<table style="width:100%;border-collapse:collapse;margin:4px 0 16px">');
-    out.push(`<tr><td style="background:#fef9c3;color:#854d0e;font-weight:700;padding:7px 10px">Prices (${b.cur})</td></tr>`);
-    out.push(`<tr><td style="padding:6px 10px;font-size:13px"><b>Total: ${inr(pkg.sellingPrice)} /-</b> ${pkg.taxApplied ? `(including ${esc(pkg.taxName || 'GST')})` : '(excluding GST)'}</td></tr>`);
-    out.push(`<tr><td style="padding:8px 10px"><a href="${bookingLink(q, i)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;font-weight:700;padding:8px 14px;border-radius:6px;font-size:12px">Book Now ▸ Pay Just ${inr(firstInstalment(pkg))} as First Instalment</a><div style="color:#6b7280;font-size:11px;margin-top:4px">Multiple Payments Options (UPI, DC, CC, NB etc.)</div></td></tr>`);
+    if (!hidePrices) {
+      out.push(`<tr><td style="background:#fef9c3;color:#854d0e;font-weight:700;padding:7px 10px">Prices (${b.cur})</td></tr>`);
+      out.push(`<tr><td style="padding:6px 10px;font-size:13px"><b>Total: ${inr(pkg.sellingPrice)} /-</b> ${pkg.taxApplied ? `(including ${esc(pkg.taxName || 'GST')})` : '(excluding GST)'}</td></tr>`);
+    }
+    out.push(`<tr><td style="padding:8px 10px"><a href="${bookingLink(q, i)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;font-weight:700;padding:8px 14px;border-radius:6px;font-size:12px">${hidePrices ? 'Book Now ▸' : `Book Now ▸ Pay Just ${inr(firstInstalment(pkg))} as First Instalment`}</a><div style="color:#6b7280;font-size:11px;margin-top:4px">Multiple Payments Options (UPI, DC, CC, NB etc.)</div></td></tr>`);
     out.push('</table>');
   });
 
@@ -287,6 +290,198 @@ function nightBadge(b) {
   if (!first) return '';
   const n = Math.max(1, (first.nights || []).length || 1);
   return `<br/><span style="display:inline-block;background:#fef08a;color:#854d0e;font-size:11px;padding:1px 6px;border-radius:3px;margin-top:3px">${esc(first.city || '')} ${n} Night${n === 1 ? '' : 's'}</span>`;
+}
+
+/* ------------------------- Sales team (internal) ------------------------- */
+// The working copy for the sales team: who the guest is, the full costing of every option
+// (cost, markup, discount, tax, selling price, profit, advance to collect) with each service's
+// own cost, and the day-by-day destination plan. Never sent to a guest — the modal sends it
+// only to a team member's number or email typed in by hand.
+
+const daysOf = (row, fallback = 1) => (Array.isArray(row?.days) && row.days.length ? row.days : [row?.day || fallback]);
+const dayList = (row) => daysOf(row).map((d) => `Day ${d}`).join(', ');
+const hotelCost = (h) => {
+  if (h.amount) return h.amount;
+  const perNight = (h.ratePerNight || 0) * (h.rooms || 0) + (h.awebRate || 0) * (h.aweb || 0)
+    + (h.cwebRate || 0) * (h.cweb || 0) + (h.cnbRate || 0) * (h.cnb || 0);
+  return Math.round(perNight * Math.max(1, (h.nights || []).length || 1));
+};
+const itemsCost = (row) => (row.items || []).reduce((a, it) => a + (it.amount || (it.qty || 0) * (it.rate || 0) * daysOf(row).length), 0);
+const nightRange = (h) => {
+  const ns = [...(h.nights || [])].sort((a, z) => a - z);
+  if (!ns.length) return '1st Night';
+  return ns.length === 1 ? `${ordinal(ns[0])} Night` : `${ordinal(ns[0])}–${ordinal(ns[ns.length - 1])} Night`;
+};
+
+function costing(pkg) {
+  const cost = pkg.costPrice || 0;
+  const markup = pkg.markupAmount || 0;
+  const discount = pkg.discountAmount || 0;
+  const tax = pkg.taxAmount || 0;
+  const selling = pkg.sellingPrice || 0;
+  const profit = markup - discount;
+  return {
+    cost, markup, discount, tax, selling, profit,
+    profitPct: selling ? Math.round((profit / selling) * 1000) / 10 : 0,
+    markupLabel: pkg.markupType === 'flat' ? 'flat' : `${pkg.markupValue || 0}%`,
+    taxLabel: `${pkg.taxName || 'GST'}${pkg.taxApplied ? ` ${pkg.taxPercent || 0}%${pkg.taxOn === 'markup' ? ' on markup' : ''}` : ' not applied'}`,
+    advance: firstInstalment(pkg),
+  };
+}
+
+function teamBasics(q) {
+  const b = basics(q);
+  const ph = b.guest.phones?.[0];
+  const end = b.start ? addDays(b.start, b.nights) : null;
+  return {
+    ...b,
+    phone: ph?.number ? `+${ph.countryCode || '91'} ${ph.number}` : '',
+    email: b.guest.email || '',
+    end,
+    sales: q.query?.owner?.name || q.createdBy?.name || '',
+    trip: tripNo(q.query?.queryNumber),
+    ref: q.query?.referenceId || '',
+  };
+}
+
+export function buildTeamWhatsAppText(q) {
+  const b = teamBasics(q);
+  const L = [];
+  L.push('*🔒 INTERNAL · Sales team only. Do not forward to the guest.*', '');
+  L.push(`*Trip ID ${b.trip}*${b.ref ? ` (${b.ref})` : ''}${q.quoteNumber ? ` · Quote #${q.quoteNumber}` : ''}`);
+  L.push(`👤 Guest: ${b.guestName}${b.phone ? ` · ${b.phone}` : ''}${b.email ? ` · ${b.email}` : ''}`);
+  L.push(`📍 Destination: ${b.dest}`);
+  L.push(`📅 ${b.start ? format(b.start, 'd MMM yyyy') : 'Flexible'}${b.end ? ` → ${format(b.end, 'd MMM yyyy')}` : ''} · ${b.nights}N/${b.days}D`);
+  L.push(`👥 ${b.adults} Adult${b.adults === 1 ? '' : 's'}${b.children ? `, ${b.children} Child${b.children === 1 ? '' : 'ren'}` : ''}`);
+  if (b.sales) L.push(`🧑‍💼 Sales: ${b.sales}`);
+  L.push('');
+
+  b.packages.forEach((pkg, i) => {
+    const c = costing(pkg);
+    const isDefault = i === (q.selectedPackageIndex || 0);
+    L.push(`*OPTION ${i + 1}: ${pkg.name || `Package ${i + 1}`}*${isDefault && b.packages.length > 1 ? ' (shown to customer)' : ''}`);
+    L.push(`💰 *Costing (${b.cur})*`);
+    L.push(`Cost: ${inr(c.cost)}`);
+    L.push(`Markup (${c.markupLabel}): ${inr(c.markup)}`);
+    if (c.discount) L.push(`Discount: -${inr(c.discount)}`);
+    L.push(`Tax (${c.taxLabel}): ${inr(c.tax)}`);
+    L.push(`*Selling price: ${inr(c.selling)}*`);
+    L.push(`*Profit: ${inr(c.profit)} (${c.profitPct}% of selling)*`);
+    L.push(`Advance to collect: ${inr(c.advance)}`, '');
+
+    const hotels = [...(pkg.hotels || [])].sort((a, z) => firstNightOf(a) - firstNightOf(z));
+    if (hotels.length) {
+      L.push('🏨 *Hotels*');
+      hotels.forEach((h) => {
+        L.push(`${h.isAlternative ? 'OR ' : ''}${nightRange(h)}${h.city ? ` · ${h.city}` : ''} · *${h.hotelName || 'Hotel'}* ${starLabel(h)}`.trim());
+        L.push(`  ${[h.mealPlan, `${h.rooms || 1} ${h.roomType || 'Room'}`].filter(Boolean).join(' · ')}${h.ratePerNight ? ` · ${inr(h.ratePerNight)}/night` : ''} → cost ${inr(hotelCost(h))}`);
+      });
+      L.push('');
+    }
+    const transports = pkg.transports || [];
+    if (transports.length) {
+      L.push('🚌 *Transport*');
+      transports.forEach((t) => L.push(`${dayList(t)} · ${[t.serviceLocation, t.serviceType].filter(Boolean).join(' - ') || 'Transfer'}${(t.items || []).length ? ` (${t.items.map((it) => `${it.qty || 1}× ${it.type || 'vehicle'}`).join(', ')})` : ''} → cost ${inr(itemsCost(t))}`));
+      L.push('');
+    }
+    const acts = pkg.activities || [];
+    if (acts.length) {
+      L.push('🎟️ *Activities*');
+      acts.forEach((a) => L.push(`${dayList(a)} · ${[a.name, a.ticketType].filter(Boolean).join(' - ') || 'Activity'} → cost ${inr(itemsCost(a))}`));
+      L.push('');
+    }
+    const incs = pkg.inclusions || [];
+    if (incs.length) {
+      L.push('✨ *Special inclusions*');
+      incs.forEach((inc) => L.push(`${inc.night ? `${ordinal(inc.night)} Night · ` : ''}${inc.service || 'Inclusion'}${inc.hotelName ? ` (${inc.hotelName})` : ''} → cost ${inr(inc.price)}`));
+      L.push('');
+    }
+    const extras = [...(pkg.extras || []).map((e) => [e.label || 'Extra', e.price]), ...(pkg.flights || []).map((f) => [`✈️ ${f.label || 'Flight'}`, f.cost])];
+    if (extras.length) {
+      L.push('➕ *Extras & flights*');
+      extras.forEach(([label, amt]) => L.push(`${label} → cost ${inr(amt)}`));
+      L.push('');
+    }
+  });
+
+  if ((q.days || []).length) {
+    L.push('🗓️ *Destination plan (day wise)*');
+    q.days.forEach((d) => {
+      const dt = b.start ? addDays(b.start, (d.dayNumber || 1) - 1) : null;
+      L.push(`*Day ${d.dayNumber}${dt ? ` (${format(dt, 'EEE d MMM')})` : ''}: ${d.title || ''}*`);
+      if (d.description) String(d.description).split(/\n|·/).map((s) => s.trim()).filter(Boolean).forEach((line) => L.push(`- ${line}`));
+    });
+    L.push('');
+  }
+  if ((q.inclusions || []).length) { L.push('✅ *Inclusions*'); q.inclusions.forEach((x) => L.push(`- ${x}`)); L.push(''); }
+  if ((q.exclusions || []).length) { L.push('❌ *Exclusions*'); q.exclusions.forEach((x) => L.push(`- ${x}`)); L.push(''); }
+  return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+export function buildTeamEmailHtml(q) {
+  const b = teamBasics(q);
+  const out = [];
+  const row = (k, v) => `<tr>${td(`<b>${esc(k)}</b>`, 'width:170px;background:#f8fafc')}${td(v)}</tr>`;
+  out.push('<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:720px;font-size:13px;line-height:1.5">');
+  out.push('<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-weight:700;padding:8px 12px;border-radius:6px;margin-bottom:12px">🔒 INTERNAL · Sales team only. Do not forward to the guest.</div>');
+
+  out.push('<table style="width:100%;border-collapse:collapse;margin:0 0 14px">');
+  out.push(`<tr><td colspan="2" style="background:#bfdbfe;color:#1e3a8a;font-weight:700;text-align:center;padding:8px">Trip ${esc(b.trip)}${b.ref ? ` (${esc(b.ref)})` : ''}${q.quoteNumber ? ` · Quote #${esc(q.quoteNumber)}` : ''}</td></tr>`);
+  out.push(row('Guest', `${esc(b.guestName)}${b.phone ? `<br/>${esc(b.phone)}` : ''}${b.email ? `<br/>${esc(b.email)}` : ''}`));
+  out.push(row('Destination', esc(b.dest)));
+  out.push(row('Dates', `${b.start ? format(b.start, 'd MMM yyyy') : 'Flexible'}${b.end ? ` → ${format(b.end, 'd MMM yyyy')}` : ''} · ${b.nights}N/${b.days}D`));
+  out.push(row('Pax', `${b.adults} Adult${b.adults === 1 ? '' : 's'}${b.children ? `, ${b.children} Child${b.children === 1 ? '' : 'ren'}` : ''}`));
+  if (b.sales) out.push(row('Sales person', esc(b.sales)));
+  out.push('</table>');
+
+  b.packages.forEach((pkg, i) => {
+    const c = costing(pkg);
+    out.push('<table style="width:100%;border-collapse:collapse;margin:10px 0">');
+    out.push(`<tr><td colspan="4" style="background:#1e293b;color:#fff;font-weight:700;padding:7px 10px;border-radius:4px">Option ${i + 1}: ${esc(pkg.name || `Package ${i + 1}`)}${i === (q.selectedPackageIndex || 0) && b.packages.length > 1 ? ' <span style="font-weight:400;color:#cbd5e1">(shown to customer)</span>' : ''}</td></tr>`);
+    // Costing
+    const money = (k, v, strong = false, color = '') => `<tr>${td(strong ? `<b>${esc(k)}</b>` : esc(k), 'background:#f8fafc')}<td colspan="3" style="border:1px solid #e5e7eb;padding:6px 8px;font-size:12px;text-align:right;${color}">${strong ? `<b>${v}</b>` : v}</td></tr>`;
+    out.push(`<tr><td colspan="4" style="background:#fef9c3;color:#854d0e;font-weight:700;padding:6px 8px;font-size:12px">Costing (${esc(b.cur)})</td></tr>`);
+    out.push(money('Cost', inr(c.cost)));
+    out.push(money(`Markup (${c.markupLabel})`, inr(c.markup)));
+    if (c.discount) out.push(money('Discount', `-${inr(c.discount)}`));
+    out.push(money(`Tax (${c.taxLabel})`, inr(c.tax)));
+    out.push(money('Selling price', inr(c.selling), true));
+    out.push(money('Profit', `${inr(c.profit)} (${c.profitPct}% of selling)`, true, 'color:#047857'));
+    out.push(money('Advance to collect', inr(c.advance)));
+    // Service-wise cost
+    const lines = [];
+    [...(pkg.hotels || [])].sort((a, z) => firstNightOf(a) - firstNightOf(z)).forEach((h) => lines.push([
+      `${h.isAlternative ? 'OR ' : ''}${nightRange(h)}`,
+      `<b>${esc(h.hotelName || 'Hotel')}</b>${h.city ? `, ${esc(h.city)}` : ''} ${esc(starLabel(h))}`,
+      esc([h.mealPlan, `${h.rooms || 1} ${h.roomType || 'Room'}`, h.ratePerNight ? `${inr(h.ratePerNight)}/night` : ''].filter(Boolean).join(' · ')),
+      hotelCost(h),
+    ]));
+    (pkg.transports || []).forEach((t) => lines.push([dayList(t), esc([t.serviceLocation, t.serviceType].filter(Boolean).join(' - ') || 'Transfer'), esc((t.items || []).map((it) => `${it.qty || 1}× ${it.type || 'vehicle'}`).join(', ')), itemsCost(t)]));
+    (pkg.activities || []).forEach((a) => lines.push([dayList(a), esc([a.name, a.ticketType].filter(Boolean).join(' - ') || 'Activity'), '', itemsCost(a)]));
+    (pkg.inclusions || []).forEach((inc) => lines.push([inc.night ? `${ordinal(inc.night)} Night` : '—', esc(inc.service || 'Inclusion'), esc(inc.hotelName || ''), inc.price || 0]));
+    (pkg.extras || []).forEach((e) => lines.push(['Extra', esc(e.label || 'Extra'), esc(e.comments || ''), e.price || 0]));
+    (pkg.flights || []).forEach((f) => lines.push(['Flight', esc(f.label || 'Flight'), '', f.cost || 0]));
+    if (lines.length) {
+      out.push(`<tr>${th('When')}${th('Service')}${th('Details')}${th('Cost')}</tr>`);
+      lines.forEach(([when, what, detail, amt]) => out.push(`<tr>${td(esc(when))}${td(what)}${td(detail)}${td(inr(amt), 'text-align:right;white-space:nowrap')}</tr>`));
+    }
+    out.push('</table>');
+  });
+
+  if ((q.days || []).length) {
+    out.push('<table style="width:100%;border-collapse:collapse;margin:6px 0">' + band(`Destination plan · ${b.nights}N${b.days}D`) + '</table>');
+    q.days.forEach((d) => {
+      const dt = b.start ? addDays(b.start, (d.dayNumber || 1) - 1) : null;
+      out.push(`<div style="margin:8px 0"><div style="color:#1e40af;font-weight:700;font-size:12px">Day ${d.dayNumber}${dt ? ` (${format(dt, 'EEE d MMM')})` : ''} : ${esc(d.title || '')}</div>`);
+      if (d.description) out.push(`<div style="color:#374151;font-size:12px;margin-top:2px">${esc(d.description).split('\n').join('<br/>')}</div>`);
+      out.push('</div>');
+    });
+  }
+  const list = (title, items) => (items?.length ? `<p style="margin:10px 0 4px;font-weight:700">${esc(title)}</p><ul style="margin:0;padding-left:18px">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  out.push(list('Inclusions', q.inclusions));
+  out.push(list('Exclusions', q.exclusions));
+  out.push('</div>');
+  return out.join('');
 }
 
 // Wrap email HTML body as a downloadable Word document.
