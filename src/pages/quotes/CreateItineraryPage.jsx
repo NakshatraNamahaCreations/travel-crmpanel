@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, ChevronRight, Hotel, Bus, CalendarDays, StickyNote, ScrollText, Check, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Hotel, Bus, CalendarDays, StickyNote, ScrollText, Check, Plus, ListChecks, ExternalLink } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import toast from 'react-hot-toast';
 import { quotesApi } from '../../api/quotes.js';
@@ -12,17 +12,38 @@ import InclusionExclusionEditor from './InclusionExclusionEditor.jsx';
 
 const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 
-function Collapse({ icon: Icon, title, defaultOpen = false, children }) {
+// One section of the page: its own card, an icon tile, the title with a one-line summary of
+// what is in it, and the open/close arrow on the right.
+function Section({ icon: Icon, tone = 'brand', title, summary, badge, defaultOpen = false, children }) {
   const [open, setOpen] = useState(defaultOpen);
+  const tones = {
+    brand: 'bg-brand-50 text-brand-600 ring-brand-100',
+    emerald: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
+    amber: 'bg-amber-50 text-amber-600 ring-amber-100',
+    violet: 'bg-violet-50 text-violet-600 ring-violet-100',
+    sky: 'bg-sky-50 text-sky-600 ring-sky-100',
+    slate: 'bg-slate-100 text-slate-600 ring-slate-200',
+  };
   return (
-    <div className="border-b border-slate-100 py-4 last:border-0">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 text-left">
-        {open ? <ChevronDown size={15} className="text-slate-400" /> : <ChevronRight size={15} className="text-slate-400" />}
-        {Icon && <Icon size={15} className="text-brand-600" />}
-        <span className="text-[15px] font-bold text-slate-900">{title}</span>
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className={`flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-slate-50/70 ${open ? 'border-b border-slate-100' : ''}`}
+      >
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${tones[tone]}`}><Icon size={19} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="text-[15px] font-bold text-slate-900">{title}</span>
+            {badge != null && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{badge}</span>}
+          </span>
+          {summary && <span className="mt-0.5 block truncate text-xs text-slate-500">{summary}</span>}
+        </span>
+        <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && <div className="mt-4">{children}</div>}
-    </div>
+      {open && <div className="px-5 py-5">{children}</div>}
+    </section>
   );
 }
 
@@ -42,7 +63,7 @@ function DayIncluded({ value, onChange }) {
   };
   const extras = value.filter((v) => !INCLUDED_PRESETS.some((p) => p.toLowerCase() === v.toLowerCase()));
   return (
-    <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-3">
+    <div className="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3">
       <label className="label mb-2">Included this day <span className="label-optional">tap to add</span></label>
       <div className="flex flex-wrap gap-1.5">
         {[...INCLUDED_PRESETS, ...extras].map((s) => {
@@ -132,6 +153,9 @@ export default function CreateItineraryPage() {
   };
 
   const tcSections = Array.isArray(company.termsAndConditions) ? company.termsAndConditions : [];
+  const hotelGroups = (pkg.hotels || []).length ? groupHotelOptions(pkg.hotels) : [];
+  const serviceCount = (pkg.transports || []).length + (pkg.activities || []).length;
+  const filledDays = days.filter((d) => d.title || d.description).length;
 
   return (
     <div className="min-h-full bg-slate-50/70">
@@ -143,118 +167,145 @@ export default function CreateItineraryPage() {
         {q.query && <><span className="text-slate-300">/</span><Link to={`/trips/${q.query._id}`} className="text-slate-500 hover:text-slate-800">#{tripNo(q.query.queryNumber)}</Link></>}
       </div>
 
-      <div className="px-6 py-6">
-        <div className="card px-6 py-2">
-          {/* Hotels — read-only summary */}
-          <Collapse icon={Hotel} title="Hotels">
-            {(pkg.hotels || []).length ? (
-              <div className="space-y-1.5 text-sm text-slate-700">
-                {groupHotelOptions(pkg.hotels).map(({ base, opts }, i) => (
-                  <p key={i}>
-                    • {opts.map((o, k) => (
-                      <span key={k}>
-                        {k > 0 && <span className="font-semibold text-amber-600"> OR </span>}
-                        <b>{o.hotelName || 'Hotel'}</b> — {o.roomType || '—'}{o.mealPlan ? ` (${o.mealPlan})` : ''}
-                      </span>
-                    ))} · Night(s) {(base.nights || []).join(', ')}
-                  </p>
-                ))}
-                <Link to={`/quotes/${id}/edit`} className="inline-block text-xs font-medium text-brand-600 hover:underline">Edit hotels in the quote builder →</Link>
-              </div>
-            ) : <p className="text-sm text-slate-400">No hotels in this package.</p>}
-          </Collapse>
-
-          {/* Cabs / services — read-only summary */}
-          <Collapse icon={Bus} title="Cabs & Services">
-            {(pkg.transports || []).length || (pkg.activities || []).length ? (
-              <div className="space-y-1.5 text-sm text-slate-700">
-                {(pkg.transports || []).map((t, i) => (
-                  <p key={`t${i}`}>• Day {(t.days || []).join(', ')} — <b>{t.serviceType || t.serviceLocation || 'Transport'}</b></p>
-                ))}
-                {(pkg.activities || []).map((a, i) => (
-                  <p key={`a${i}`}>• Day {(a.days || []).join(', ')} — <b>{[a.name, a.ticketType].filter(Boolean).join(' — ') || 'Activity'}</b></p>
-                ))}
-                <Link to={`/quotes/${id}/edit`} className="inline-block text-xs font-medium text-brand-600 hover:underline">Edit services in the quote builder →</Link>
-              </div>
-            ) : <p className="text-sm text-slate-400">No transports or activities in this package.</p>}
-          </Collapse>
-
-          {/* Inclusion / Exclusion */}
-          <Collapse title="Inclusion/Exclusion" defaultOpen>
-            <div className="-m-5 sm:-m-6">
-              <InclusionExclusionEditor
-                inclusions={inclusions}
-                exclusions={exclusions}
-                onChange={({ inclusions: inc, exclusions: exc }) => { setInclusions(inc); setExclusions(exc); }}
-              />
-            </div>
-          </Collapse>
-
-          {/* Day-wise Schedule */}
-          <Collapse icon={CalendarDays} title="Day-wise Schedule" defaultOpen>
-            <div className="space-y-4">
-              {days.map((d, i) => {
-                const dt = start ? addDays(start, i) : null;
-                return (
-                  <div key={d.dayNumber} className="flex gap-4">
-                    <div className="w-24 shrink-0 rounded-lg border border-brand-200 bg-brand-50/50 px-2 py-2 text-center">
-                      <p className="text-xs font-bold text-brand-700">{ordinal(d.dayNumber)} Day</p>
-                      {dt && <>
-                        <p className="mt-1 text-[11px] text-slate-500">{format(dt, 'EEEE')}</p>
-                        <p className="text-[12px] font-bold text-slate-800">{format(dt, 'do MMM')}</p>
-                        <p className="text-[10px] text-slate-400">{format(dt, 'yyyy')}</p>
-                      </>}
+      <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+        {/* Day-wise Schedule — the main job of this page, so first and open */}
+        <Section
+          icon={CalendarDays}
+          title="Day-wise Schedule"
+          badge={`${days.length} day${days.length === 1 ? '' : 's'}`}
+          summary={`${filledDays} of ${days.length} days written${start ? ` · ${format(start, 'd MMM yyyy')} → ${format(addDays(start, Math.max(days.length - 1, 0)), 'd MMM yyyy')}` : ''}`}
+          defaultOpen
+        >
+          <ol className="relative space-y-5">
+            {days.map((d, i) => {
+              const dt = start ? addDays(start, i) : null;
+              const done = !!(d.title || d.description);
+              return (
+                <li key={d.dayNumber} className="relative flex flex-col gap-2 sm:flex-row sm:gap-4">
+                  {/* timeline rail */}
+                  <div className="flex shrink-0 flex-col items-stretch sm:w-[88px] sm:items-center">
+                    <div className={`flex w-full items-baseline gap-2 rounded-xl border px-3 py-2 sm:block sm:px-2 sm:py-2.5 sm:text-center ${done ? 'border-brand-200 bg-brand-50' : 'border-slate-200 bg-slate-50'}`}>
+                      <p className={`text-[11px] font-bold uppercase tracking-wide ${done ? 'text-brand-700' : 'text-slate-500'}`}>Day {d.dayNumber}</p>
+                      {dt ? <>
+                        <p className="text-[15px] font-bold leading-tight text-slate-900 sm:mt-1">{format(dt, 'd MMM')}</p>
+                        <p className="text-[11px] text-slate-500">{format(dt, 'EEE, yyyy')}</p>
+                      </> : <p className="mt-1 text-[11px] text-slate-400">{ordinal(d.dayNumber)} day</p>}
                     </div>
-                    <div className="grid flex-1 gap-3 lg:grid-cols-[1fr_1.6fr]">
+                    {i < days.length - 1 && <div className="mt-2 hidden w-px flex-1 bg-slate-200 sm:block" />}
+                  </div>
+
+                  <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white p-3 sm:p-4 shadow-[0_1px_0_rgba(15,23,42,0.03)]">
+                    <div className="grid gap-4 lg:grid-cols-[1fr_1.5fr]">
                       <div className="space-y-3">
                         <div>
                           <label className="label">Title</label>
-                          <input className="input" placeholder="Title of the Day visit" value={d.title} onChange={(e) => setDay(i, { title: e.target.value })} />
+                          <input className="input" placeholder="e.g. Arrival in Srinagar" value={d.title} onChange={(e) => setDay(i, { title: e.target.value })} />
                         </div>
                         <div>
-                          <label className="label">Sightseeing</label>
-                          <input className="input" placeholder="e.g. Sandbank picnic, Bikini Beach, sunset dolphin cruise" value={d.sightseeing || ''} onChange={(e) => setDay(i, { sightseeing: e.target.value })} />
+                          <label className="label">Sightseeing <span className="label-optional">optional</span></label>
+                          <input className="input" placeholder="e.g. Dal Lake, Mughal Gardens" value={d.sightseeing || ''} onChange={(e) => setDay(i, { sightseeing: e.target.value })} />
                         </div>
                       </div>
                       <div>
                         <label className="label">Description</label>
-                        <textarea className="input min-h-[128px]" placeholder="Please provide detailed description of the day visit…" value={d.description} onChange={(e) => setDay(i, { description: e.target.value })} />
-                      </div>
-                      <div className="lg:col-span-2">
-                        <DayIncluded value={d.included || []} onChange={(included) => setDay(i, { included })} />
+                        <textarea className="input min-h-[118px]" placeholder="What happens this day — pickup time, places, overnight stay…" value={d.description} onChange={(e) => setDay(i, { description: e.target.value })} />
                       </div>
                     </div>
+                    <div className="mt-4">
+                      <DayIncluded value={d.included || []} onChange={(included) => setDay(i, { included })} />
+                    </div>
                   </div>
-                );
-              })}
-            </div>
-          </Collapse>
+                </li>
+              );
+            })}
+          </ol>
+        </Section>
 
-          {/* Important Notes */}
-          <Collapse icon={StickyNote} title="Important Notes">
-            <label className="label">Important Notes</label>
-            <textarea className="input min-h-[120px]" placeholder="Any other information like contact details or guidelines…" value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </Collapse>
+        {/* Inclusion / Exclusion */}
+        <Section
+          icon={ListChecks}
+          tone="emerald"
+          title="Inclusions & Exclusions"
+          summary={inclusions.length || exclusions.length
+            ? `${inclusions.length} included · ${exclusions.length} excluded (custom for this quote)`
+            : 'Using the default lists from Settings'}
+        >
+          <InclusionExclusionEditor
+            embedded
+            inclusions={inclusions}
+            exclusions={exclusions}
+            onChange={({ inclusions: inc, exclusions: exc }) => { setInclusions(inc); setExclusions(exc); }}
+          />
+        </Section>
 
-          {/* Terms and Conditions */}
-          <Collapse icon={ScrollText} title="Terms and Conditions">
-            <p className="mb-2 text-xs text-slate-400">Applied terms and conditions for this package (managed in the company settings).</p>
-            <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/60 p-4">
-              {tcSections.map((s) => (
-                <div key={s.heading} className="mb-3">
-                  <p className="text-xs font-bold uppercase text-slate-700">{s.heading}</p>
-                  {s.intro && <p className="mt-1 text-xs leading-relaxed text-slate-600">{s.intro}</p>}
-                  {(s.table?.rows || []).map((r, k) => <p key={`t${k}`} className="mt-1 text-xs leading-relaxed text-slate-600">• <b>{r[0]}:</b> {r.slice(1).join(' — ')}</p>)}
-                  {(s.items || []).map((it, k) => <p key={k} className="mt-1 text-xs leading-relaxed text-slate-600">• {it}</p>)}
-                </div>
-              ))}
-            </div>
-          </Collapse>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* Hotels — read-only summary */}
+          <Section icon={Hotel} tone="violet" title="Hotels" badge={hotelGroups.length || null} summary={hotelGroups.length ? hotelGroups.map(({ opts }) => opts[0]?.hotelName || 'Hotel').join(', ') : 'No hotels in this package'}>
+            {hotelGroups.length ? (
+              <div className="space-y-2">
+                {hotelGroups.map(({ base, opts }, i) => (
+                  <div key={i} className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm text-slate-700">
+                    {opts.map((o, k) => (
+                      <p key={k}>
+                        {k > 0 && <span className="mr-1 text-[11px] font-bold text-amber-600">OR</span>}
+                        <b className="text-slate-900">{o.hotelName || 'Hotel'}</b>
+                        <span className="text-slate-500"> · {o.roomType || '—'}{o.mealPlan ? ` · ${o.mealPlan}` : ''}</span>
+                      </p>
+                    ))}
+                    <p className="mt-0.5 text-xs text-slate-400">Night {(base.nights || []).join(', ')}</p>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-sm text-slate-400">No hotels in this package.</p>}
+            <Link to={`/quotes/${id}/edit#hotels`} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline">Edit hotels in the quote builder <ExternalLink size={12} /></Link>
+          </Section>
+
+          {/* Cabs / services — read-only summary */}
+          <Section icon={Bus} tone="sky" title="Cabs & Services" badge={serviceCount || null} summary={serviceCount ? `${(pkg.transports || []).length} transport · ${(pkg.activities || []).length} activity` : 'No transports or activities'}>
+            {serviceCount ? (
+              <div className="space-y-2">
+                {(pkg.transports || []).map((t, i) => (
+                  <div key={`t${i}`} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm">
+                    <span className="shrink-0 rounded-md bg-sky-100 px-1.5 py-0.5 text-[11px] font-bold text-sky-700">Day {(t.days || []).join(', ') || '—'}</span>
+                    <b className="truncate text-slate-800">{t.serviceType || t.serviceLocation || 'Transport'}</b>
+                  </div>
+                ))}
+                {(pkg.activities || []).map((a, i) => (
+                  <div key={`a${i}`} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm">
+                    <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700">Day {(a.days || []).join(', ') || '—'}</span>
+                    <b className="truncate text-slate-800">{[a.name, a.ticketType].filter(Boolean).join(' — ') || 'Activity'}</b>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-sm text-slate-400">No transports or activities in this package.</p>}
+            <Link to={`/quotes/${id}/edit#transport`} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline">Edit services in the quote builder <ExternalLink size={12} /></Link>
+          </Section>
         </div>
+
+        {/* Important Notes */}
+        <Section icon={StickyNote} tone="amber" title="Important Notes" summary={notes.trim() ? notes.trim().split('\n')[0] : 'Contact details, guidelines, things to carry…'}>
+          <textarea className="input min-h-[120px]" placeholder="Any other information like contact details or guidelines…" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Section>
+
+        {/* Terms and Conditions */}
+        <Section icon={ScrollText} tone="slate" title="Terms and Conditions" summary="Applied from your company settings (read-only here)">
+          <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/60 p-4">
+            {tcSections.length ? tcSections.map((s) => (
+              <div key={s.heading} className="mb-3 last:mb-0">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-700">{s.heading}</p>
+                {s.intro && <p className="mt-1 text-xs leading-relaxed text-slate-600">{s.intro}</p>}
+                {(s.table?.rows || []).map((r, k) => <p key={`t${k}`} className="mt-1 text-xs leading-relaxed text-slate-600">• <b>{r[0]}:</b> {r.slice(1).join(' — ')}</p>)}
+                {(s.items || []).map((it, k) => <p key={k} className="mt-1 text-xs leading-relaxed text-slate-600">• {it}</p>)}
+              </div>
+            )) : <p className="text-xs text-slate-400">No terms set.</p>}
+          </div>
+          <Link to="/settings/terms-policies" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline">Manage Terms &amp; Policies <ExternalLink size={12} /></Link>
+        </Section>
       </div>
 
       <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 px-6 py-3 backdrop-blur">
-        <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-6xl items-center gap-3">
+          <p className="mr-auto hidden text-xs text-slate-500 sm:block">{filledDays} of {days.length} days written</p>
           <button onClick={save} disabled={saving} className="btn-primary px-6">{saving ? 'Saving…' : 'Save Details'}</button>
           <button onClick={() => navigate(q.query?._id ? `/trips/${q.query._id}` : `/quotes/${id}`)} disabled={saving} className="btn-secondary">Cancel</button>
         </div>

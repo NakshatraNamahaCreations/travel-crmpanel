@@ -75,7 +75,9 @@ function Column({ title, rows, onRows, suggestions, addLabel, note }) {
 
 /* Quote-level Inclusion/Exclusion editor for the quote builder. Leaving both
    lists empty makes the quotation fall back to the master defaults. */
-export default function InclusionExclusionEditor({ inclusions, exclusions, onChange }) {
+// `embedded`: the page around it already gives the card and the heading (Create Itinerary),
+// so only the lists themselves are drawn, always open.
+export default function InclusionExclusionEditor({ inclusions, exclusions, onChange, embedded = false }) {
   const [open, setOpen] = useState(false);
 
   const { data } = useQuery({
@@ -89,6 +91,46 @@ export default function InclusionExclusionEditor({ inclusions, exclusions, onCha
 
   const loadPreset = () => onChange({ inclusions: [...incSuggestions], exclusions: [...excSuggestions] });
   const customised = inclusions.length > 0 || exclusions.length > 0;
+
+  const body = (
+    <>
+      <div className="mb-5 flex flex-wrap items-end gap-3">
+        <div>
+          <label className="label">Select Inc/Exclusion Preset</label>
+          <select
+            className="input w-64"
+            value=""
+            onChange={(e) => { if (e.target.value === 'default') loadPreset(); }}
+          >
+            <option value="">Choose a preset…</option>
+            <option value="default">Default Package (from Settings)</option>
+          </select>
+        </div>
+        {customised && (
+          <button type="button" onClick={() => onChange({ inclusions: [], exclusions: [] })} className="btn-secondary text-xs">
+            Reset to defaults
+          </button>
+        )}
+        {embedded && !customised && (
+          <p className="pb-2 text-xs text-slate-400">Empty = the default lists from Settings → Inclusions &amp; Exclusions are used.</p>
+        )}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Column title="Included" rows={inclusions} onRows={(rows) => onChange({ inclusions: rows, exclusions })} suggestions={incSuggestions} addLabel="Add Inclusion" />
+        <Column
+          title="Excluded"
+          rows={exclusions}
+          onRows={(rows) => onChange({ inclusions, exclusions: rows })}
+          suggestions={excSuggestions}
+          addLabel="Add Exclusion"
+          note="Anything not mentioned in the inclusions is excluded."
+        />
+      </div>
+    </>
+  );
+
+  if (embedded) return body;
 
   return (
     <div className="card p-5 sm:p-6">
@@ -108,38 +150,7 @@ export default function InclusionExclusionEditor({ inclusions, exclusions, onCha
       </button>
 
       {open && (
-        <div className="mt-5 border-t border-slate-100 pt-5">
-          <div className="mb-5 flex items-end gap-3">
-            <div>
-              <label className="label">Select Inc/Exclusion Preset</label>
-              <select
-                className="input w-64"
-                value=""
-                onChange={(e) => { if (e.target.value === 'default') loadPreset(); }}
-              >
-                <option value="">Choose a preset…</option>
-                <option value="default">Default Package (from Settings)</option>
-              </select>
-            </div>
-            {customised && (
-              <button type="button" onClick={() => onChange({ inclusions: [], exclusions: [] })} className="btn-secondary text-xs">
-                Reset to defaults
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-8 lg:flex-row">
-            <Column title="Included" rows={inclusions} onRows={(rows) => onChange({ inclusions: rows, exclusions })} suggestions={incSuggestions} addLabel="Add Inclusion" />
-            <Column
-              title="Excluded"
-              rows={exclusions}
-              onRows={(rows) => onChange({ inclusions, exclusions: rows })}
-              suggestions={excSuggestions}
-              addLabel="Add Exclusion"
-              note="Anything not mentioned in the inclusions is excluded."
-            />
-          </div>
-        </div>
+        <div className="mt-5 border-t border-slate-100 pt-5">{body}</div>
       )}
     </div>
   );
