@@ -8,6 +8,7 @@ export const ownerApi = {
   createOrganization: (payload) => api.post('/owner/organizations', payload).then((r) => r.data.data),
   getOrganization: (id) => api.get(`/owner/organizations/${id}`).then((r) => r.data.data),
   updateOrganization: (id, payload) => api.patch(`/owner/organizations/${id}`, payload).then((r) => r.data.data),
+  setUserStatus: (id, userId, isActive) => api.patch(`/owner/organizations/${id}/users/${userId}/status`, { isActive }).then((r) => r.data.data),
   recordSubscription: (id, payload) => api.post(`/owner/organizations/${id}/subscription`, payload).then((r) => r.data.data),
 
   // A company's own WhatsApp number, linked by the owner on its behalf. The gateway's

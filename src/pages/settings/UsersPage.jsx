@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, UserCheck, UserX, Trash2, ShieldCheck } from 'lucide-react';
+import { Plus, Pencil, UserCheck, UserX, Trash2, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { usersApi } from '../../api/settings.js';
 import { rolePermissionsApi } from '../../api/rolePermissions.js';
@@ -30,6 +30,7 @@ const ROLE_BADGE = {
 
 function UserForm({ existing, onSaved }) {
   const isEdit = !!existing;
+  const [showPw, setShowPw] = useState(false);
   const [f, setF] = useState({
     name: existing?.name || '', email: existing?.email || '', phone: existing?.phone || '',
     role: existing?.role || 'sales', password: '',
@@ -95,9 +96,14 @@ function UserForm({ existing, onSaved }) {
         <div><label className="label">Name</label><input className="input" value={f.name} onChange={set('name')} /></div>
         <div><label className="label">Phone</label><input className="input" value={f.phone} onChange={set('phone')} /></div>
       </div>
-      <div><label className="label">Email</label><input type="email" className="input" value={f.email} onChange={set('email')} disabled={isEdit} /></div>
+      <div><label className="label">Email</label><input type="email" name="new-user-email" autoComplete="off" className="input" value={f.email} onChange={set('email')} disabled={isEdit} /></div>
       <div><label className="label">Role</label><Select className="input" value={f.role} onChange={pickRole} aria-label="Role">{ROLES.map((r) => <option key={r} value={r}>{capitalise(r)}</option>)}</Select></div>
-      <div><label className="label">{isEdit ? 'Reset Password (optional)' : 'Password'}</label><input type="password" className="input" value={f.password} onChange={set('password')} placeholder={isEdit ? 'Leave blank to keep' : ''} /></div>
+      <div><label className="label">{isEdit ? 'Reset Password (optional)' : 'Password'}</label><div className="relative">
+        <input type={showPw ? 'text' : 'password'} name="new-user-password" autoComplete="new-password" className="input pr-11" value={f.password} onChange={set('password')} placeholder={isEdit ? 'Leave blank to keep' : ''} />
+        <button type="button" onClick={() => setShowPw((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title={showPw ? 'Hide password' : 'Show password'} aria-label={showPw ? 'Hide password' : 'Show password'}>
+          {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
+        </button>
+      </div></div>
 
       <div className="pt-1">
         <div className="mb-1 flex items-center justify-between">
@@ -152,8 +158,8 @@ export default function UsersPage() {
 
   const statusMut = useMutation({
     mutationFn: ({ id, isActive }) => usersApi.setStatus(id, isActive),
-    onSuccess: () => { toast.success('Updated'); refresh(); },
-    onError: (e) => toast.error(e.message),
+    onSuccess: (_, v) => { toast.success(v.isActive ? 'User enabled' : 'User disabled'); refresh(); },
+    onError: (e) => toast.error(e.response?.data?.message || e.message),
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['users'] });
 
@@ -164,6 +170,19 @@ export default function UsersPage() {
     // explains why — surface that rather than a generic failure.
     onError: (e) => toast.error(e.response?.data?.message || e.message),
   });
+
+  const askStatus = async (u) => {
+    const enabling = u.isActive === false;
+    const okay = await confirm({
+      title: enabling ? `Enable ${u.name}?` : `Disable ${u.name}?`,
+      message: enabling
+        ? `${u.name} (${u.email}) will be able to log in again.`
+        : `${u.name} (${u.email}) will be logged out and cannot log in until enabled again. Their trips and bookings stay as they are.`,
+      confirmLabel: enabling ? 'Enable' : 'Disable',
+      danger: !enabling,
+    });
+    if (okay) statusMut.mutate({ id: u._id, isActive: enabling });
+  };
 
   const askDelete = async (u) => {
     const okToDelete = await confirm({
@@ -190,9 +209,11 @@ export default function UsersPage() {
     { key: 'act', header: '', render: (u) => (
       <div className="flex gap-2">
         {can('users.edit') && <button onClick={() => setEditing(u)} className="text-gray-400 hover:text-brand-600" title="Edit"><Pencil size={15} /></button>}
-        <button onClick={() => statusMut.mutate({ id: u._id, isActive: u.isActive === false })} className="text-gray-400 hover:text-gray-700" title={u.isActive === false ? 'Enable' : 'Disable'}>
-          {u.isActive === false ? <UserCheck size={15} /> : <UserX size={15} />}
-        </button>
+        {u._id !== me?._id && (
+          <button onClick={() => askStatus(u)} className="text-gray-400 hover:text-gray-700" title={u.isActive === false ? 'Enable' : 'Disable'}>
+            {u.isActive === false ? <UserCheck size={15} /> : <UserX size={15} />}
+          </button>
+        )}
         {can('users.delete') && u._id !== me?._id && (
           <button onClick={() => askDelete(u)} className="text-gray-400 hover:text-red-600" title="Delete user">
             <Trash2 size={15} />

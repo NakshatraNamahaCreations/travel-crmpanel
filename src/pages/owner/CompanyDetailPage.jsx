@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Ban, CheckCircle2, CreditCard, Pencil } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, CreditCard, Pencil, UserCheck, UserX } from 'lucide-react';
 import { ownerApi } from '../../api/owner.js';
 import Modal from '../../components/ui/Modal.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
@@ -106,6 +106,12 @@ export default function CompanyDetailPage() {
     onError: (e) => toast.error(e.message),
   });
 
+  const userStatusMut = useMutation({
+    mutationFn: ({ userId, isActive }) => ownerApi.setUserStatus(id, userId, isActive),
+    onSuccess: (_, v) => { toast.success(v.isActive ? 'User enabled' : 'User disabled'); refresh(); },
+    onError: (e) => toast.error(e.response?.data?.message || e.message),
+  });
+
   const payMut = useMutation({
     mutationFn: () =>
       ownerApi.recordSubscription(id, {
@@ -143,6 +149,19 @@ export default function CompanyDetailPage() {
       danger: suspending,
     });
     if (okay) updateMut.mutate({ isActive: !suspending });
+  };
+
+  const askUserStatus = async (u) => {
+    const enabling = u.isActive === false;
+    const okay = await confirm({
+      title: enabling ? `Enable ${u.name}?` : `Disable ${u.name}?`,
+      message: enabling
+        ? `${u.name} (${u.email}) will be able to log in again.`
+        : `${u.name} (${u.email}) will be locked out until enabled again.`,
+      confirmLabel: enabling ? 'Enable' : 'Disable',
+      danger: !enabling,
+    });
+    if (okay) userStatusMut.mutate({ userId: u._id, isActive: enabling });
   };
 
   const selectedPlan = plans.find((p) => p._id === pay.planId);
@@ -431,6 +450,8 @@ export default function CompanyDetailPage() {
               <th className="px-5 py-2.5">Email</th>
               <th className="px-5 py-2.5">Role</th>
               <th className="px-5 py-2.5">Last Login</th>
+              <th className="px-5 py-2.5">Status</th>
+              <th className="px-5 py-2.5" />
             </tr>
           </thead>
           <tbody>
@@ -452,6 +473,21 @@ export default function CompanyDetailPage() {
                     }
                     return last ? <span title={new Date(last).toLocaleString('en-IN')}>{ago(last)}</span> : 'Never';
                   })()}
+                </td>
+                <td data-th="Status" className="px-5 py-2.5">
+                  <span className={`rounded px-2 py-0.5 text-xs font-medium ${u.isActive === false ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>
+                    {u.isActive === false ? 'Disabled' : 'Active'}
+                  </span>
+                </td>
+                <td className="px-5 py-2.5 text-right">
+                  <button
+                    type="button"
+                    disabled={userStatusMut.isPending}
+                    onClick={() => askUserStatus(u)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${u.isActive === false ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                  >
+                    {u.isActive === false ? <><UserCheck size={13} /> Enable</> : <><UserX size={13} /> Disable</>}
+                  </button>
                 </td>
               </tr>
             ))}

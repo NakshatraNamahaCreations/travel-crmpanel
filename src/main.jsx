@@ -6,6 +6,7 @@ import { Toaster } from 'react-hot-toast';
 import App from './App.jsx';
 import { AuthProvider } from './store/AuthContext.jsx';
 import { ConfirmProvider } from './components/ui/ConfirmProvider.jsx';
+import ApprovalDialog from './components/ApprovalDialog.jsx';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -21,6 +22,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <AuthProvider>
           <ConfirmProvider>
             <App />
+            <ApprovalDialog />
             <Toaster position="top-right" />
           </ConfirmProvider>
         </AuthProvider>
