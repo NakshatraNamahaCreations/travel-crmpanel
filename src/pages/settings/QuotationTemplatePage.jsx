@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
@@ -624,141 +625,21 @@ export default function QuotationTemplatePage() {
         )}
       </div>
 
-      {/* ── 3. Terms & conditions ──────────────────────────────────────── */}
-      <div className="card mt-5">
-        <div className="mb-3 flex flex-wrap items-start gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold text-slate-900">5. Terms &amp; conditions</h2>
-            <p className="text-[12px] text-slate-500">
-              Printed at the end of every quotation, in this order.
-            </p>
-          </div>
-          {canEdit && (
-            <div className="ml-auto flex gap-2">
-              {!draft.termsCustomised && (
-                <button className="btn-secondary" onClick={loadDefaultTerms}>Start from the defaults</button>
-              )}
-              <button
-                className="btn-secondary"
-                onClick={() => set({
-                  termsCustomised: true,
-                  terms: [...draft.terms, { _key: addTerm(uid()), heading: '', intro: '', items: [''], order: draft.terms.length }],
-                })}
-              ><Plus size={14} /> Add section</button>
-            </div>
-          )}
-        </div>
-
-        {!draft.termsCustomised && (
-          <p className="mb-3 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-[12.5px] text-sky-900">
-            Your quotation is currently printing the standard terms
-            {defaults?.terms?.length ? ` (${defaults.terms.length} sections)` : ''}. Add a section or start
-            from the defaults to make them your own — until then nothing changes.
+      {/* ── Terms: no longer kept here ──────────────────────────────────
+          The quotation prints the company's Terms & Policies and each destination's own;
+          this page used to keep a third, separate list. */}
+      <div className="card mt-5 flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-semibold text-slate-900">Terms &amp; conditions</h2>
+          <p className="text-[12.5px] text-slate-500">
+            The quotation prints your <b className="text-slate-700">Terms &amp; Policies</b>, plus any terms added to the trip&apos;s
+            destination in <b className="text-slate-700">Destinations</b>. Edit them there; nothing is typed again here.
           </p>
-        )}
-
-        <div className="space-y-3">
-          {draft.terms.map((s, i) => (
-            <div key={s._key} ref={s._key === newTerm ? termRef : undefined} className="rounded-xl border border-slate-200 p-3.5">
-              <div className="flex items-start gap-2">
-                <label className="min-w-0 flex-1">
-                  <span className="label">Heading</span>
-                  <input
-                    className="input"
-                    value={s.heading || ''}
-                    placeholder="1. Booking Policy"
-                    disabled={!canEdit}
-                    onChange={(e) => setTerm(s._key, { heading: e.target.value })}
-                  />
-                </label>
-                {canEdit && (
-                  <>
-                    <div className="flex shrink-0 flex-col gap-0.5 pt-6">
-                      <button className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
-                        disabled={i === 0} onClick={() => move(draft.terms, i, -1, 'terms')} aria-label="Move up"><ArrowUp size={13} /></button>
-                      <button className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
-                        disabled={i === draft.terms.length - 1} onClick={() => move(draft.terms, i, 1, 'terms')} aria-label="Move down"><ArrowDown size={13} /></button>
-                    </div>
-                    <button
-                      className="shrink-0 rounded p-1 pt-6 text-slate-400 hover:text-red-600"
-                      aria-label="Delete section"
-                      onClick={async () => {
-                        const okay = await confirm({
-                          title: `Delete "${s.heading || 'this section'}"?`,
-                          message: 'It stops appearing on every future quotation.',
-                          confirmLabel: 'Delete',
-                          danger: true,
-                        });
-                        if (okay) set({ terms: draft.terms.filter((x) => x._key !== s._key) });
-                      }}
-                    ><Trash2 size={15} /></button>
-                  </>
-                )}
-              </div>
-
-              <label className="mt-2.5 block">
-                <span className="label">Intro line <span className="label-optional">optional</span></span>
-                <input
-                  className="input"
-                  value={s.intro || ''}
-                  placeholder="To confirm your package, please complete the following:"
-                  disabled={!canEdit}
-                  onChange={(e) => setTerm(s._key, { intro: e.target.value })}
-                />
-              </label>
-
-              <div className="mt-2.5">
-                <span className="label">Points</span>
-                <div className="space-y-1.5">
-                  {(s.items || []).map((item, ii) => (
-                    <div key={ii} className="flex items-start gap-2">
-                      <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" />
-                      <textarea
-                        className="input min-h-[38px] flex-1 resize-y"
-                        rows={1}
-                        value={item}
-                        disabled={!canEdit}
-                        onChange={(e) => setTerm(s._key, { items: s.items.map((x, k) => (k === ii ? e.target.value : x)) })}
-                      />
-                      {canEdit && (
-                        <button
-                          className="mt-1.5 shrink-0 rounded p-1 text-slate-400 hover:text-red-600"
-                          aria-label="Remove point"
-                          onClick={() => setTerm(s._key, { items: s.items.filter((_, k) => k !== ii) })}
-                        ><Trash2 size={13} /></button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                {canEdit && (
-                  <button
-                    className="btn-ghost mt-1.5 text-[12.5px] text-slate-600"
-                    onClick={(e) => {
-                      // These items have no stable key of their own, so there is nothing to
-                      // hand a ref to. The new input renders directly above this button, so
-                      // centring the button brings it out from under the fixed save bar.
-                      const btn = e.currentTarget;
-                      setTerm(s._key, { items: [...(s.items || []), ''] });
-                      requestAnimationFrame(() => btn.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-                    }}
-                  ><Plus size={13} /> Add point</button>
-                )}
-              </div>
-            </div>
-          ))}
         </div>
-
-        <label className="mt-4 block border-t border-slate-100 pt-4">
-          <span className="label">Booking terms line</span>
-          <input
-            className="input"
-            value={draft.bookingTerms}
-            placeholder="50% payment in advance to confirm your package."
-            disabled={!canEdit}
-            onChange={(e) => set({ bookingTerms: e.target.value })}
-          />
-          <span className="mt-1 block text-[11.5px] text-slate-500">One sentence, printed directly under the package price.</span>
-        </label>
+        <div className="flex gap-2">
+          <Link to="/settings/terms-policies" className="btn-secondary">Terms &amp; Policies</Link>
+          <Link to="/settings/destinations" className="btn-secondary">Destinations</Link>
+        </div>
       </div>
 
       {/* ── Accreditations — the cover's "Trusted & Recognised" band ─────── */}
@@ -846,7 +727,7 @@ export default function QuotationTemplatePage() {
           page then printed "No review images configured" to the guest. */}
       <div className="card mt-5">
         <div className="mb-3">
-          <h2 className="text-[15px] font-semibold text-slate-900">6. Why choose us</h2>
+          <h2 className="text-[15px] font-semibold text-slate-900">5. Why choose us</h2>
           <p className="text-[12px] text-slate-500">
             The WHY US page near the end of the quotation. Leave it all empty and the page is
             left out rather than sent blank.

@@ -100,9 +100,6 @@ function QuoteMenu({ quote }) {
           <Link to={`/quotes/${quote._id}/quotation`} onClick={() => setOpen(false)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50">
             <ScrollText size={15} className="text-slate-400" /> View Quotation
           </Link>
-          <Link to={`/quotes/${quote._id}/itinerary`} onClick={() => setOpen(false)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50">
-            <CalendarDays size={15} className="text-slate-400" /> Edit Itinerary
-          </Link>
         </div>
       )}
     </div>
@@ -365,7 +362,6 @@ function BasicDetailsTab({ q, quote, comments, canConvert, onShare, onAddComment
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
                 <h3 className="font-semibold text-gray-900">Latest Quote</h3>
                 <div className="flex items-center gap-2">
-                  <Link to={`/quotes/${quote._id}/itinerary`} className="btn-secondary text-sm" title="Day-wise plan: what happens and what is included each day"><CalendarDays size={14} /> Itinerary</Link>
                   <Link to={`/quotes/${quote._id}/edit`} className="btn-primary text-sm"><Pencil size={14} /> Edit Quote</Link>
                   <button onClick={() => onShare(quote._id)} className="btn-secondary text-sm"><Share2 size={14} /> Share</button>
                   <QuoteMenu quote={quote} />
@@ -841,7 +837,6 @@ export function QuotesTab({ id, quotes, onShare, canConvert }) {
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-gray-700">Package Quote Price</h3>
               <div className="flex items-center gap-2">
-                <Link to={`/quotes/${sel._id}/itinerary`} className="btn-secondary text-sm" title="Day-wise plan: what happens and what is included each day"><CalendarDays size={14} /> Itinerary</Link>
                 <Link to={`/quotes/${sel._id}/edit`} className="btn-primary text-sm"><Pencil size={14} /> Edit Quote</Link>
                 <button onClick={() => onShare(sel._id)} className="btn-secondary text-sm"><Share2 size={14} /> Share</button>
                 <QuoteMenu quote={sel} />
