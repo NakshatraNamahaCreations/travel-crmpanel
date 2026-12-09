@@ -16,6 +16,17 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const ord = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
 
 // Two-column section: sticky explainer rail on the left, content card on the right.
+/** "2 Adults, 1 Child (5 yrs)" — children were left off, so a family read as two adults. */
+function paxText(pax) {
+  const a = pax?.adults || 0;
+  const kids = Array.isArray(pax?.children) ? pax.children : [];
+  const ages = kids.map((c) => c?.age).filter((x) => x !== undefined && x !== null && x !== '');
+  const kidText = kids.length
+    ? `, ${kids.length} Child${kids.length !== 1 ? 'ren' : ''}${ages.length ? ` (${ages.join(', ')} yrs)` : ''}`
+    : '';
+  return `${a} Adult${a !== 1 ? 's' : ''}${kidText}`;
+}
+
 function Section({ title, hint, children }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
@@ -146,7 +157,7 @@ export default function ConversionPage() {
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-2 text-sm text-slate-700">
               <span className="flex items-center gap-1.5"><Calendar size={14} className="text-slate-400" /> {startDate ? format(startDate, 'd MMM, yyyy') : 'Flexible'} for {(quote.nights || 0) + 1} Days</span>
               <span className="text-slate-300">•</span>
-              <span className="flex items-center gap-1.5"><Users size={14} className="text-slate-400" /> {quote.pax?.adults || 0} Adult{(quote.pax?.adults || 0) !== 1 ? 's' : ''}</span>
+              <span className="flex items-center gap-1.5"><Users size={14} className="text-slate-400" /> {paxText(quote.pax)}</span>
             </div>
 
             <h4 className="mt-5 font-bold text-slate-900">Services</h4>
@@ -252,7 +263,7 @@ export default function ConversionPage() {
               <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Trip Source</p><p className="text-sm font-bold text-slate-900">{q.source?.name || '—'}</p></div>
               <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Start Date</p><p className="text-sm font-bold text-slate-900">{startDate ? format(startDate, 'd MMM, yyyy') : '—'}</p></div>
               <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Duration</p><p className="text-sm font-bold text-slate-900">{quote.nights || 0} Nights, {(quote.nights || 0) + 1} Days</p></div>
-              <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Pax</p><p className="text-sm font-bold text-slate-900">{quote.pax?.adults || 0} Adult{(quote.pax?.adults || 0) !== 1 ? 's' : ''}</p></div>
+              <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Pax</p><p className="text-sm font-bold text-slate-900">{paxText(quote.pax)}</p></div>
               <div><p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Package</p><p className="text-sm font-bold text-slate-900">{inr(total)}</p></div>
             </div>
 

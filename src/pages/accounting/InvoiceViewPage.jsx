@@ -64,19 +64,29 @@ export default function InvoiceViewPage() {
           </div>
         </div>
 
+        {/* The guest is billed the package at its selling price. The booking's cost lines are
+            what the agency pays its suppliers, so they are listed only as what the package
+            includes — never with their rates or amounts. */}
         <table className="rt mt-6 w-full text-sm">
           <thead className="border-b border-gray-300 text-left text-xs uppercase text-gray-400">
-            <tr><th className="py-2">Description</th><th className="text-center">Qty</th><th className="text-right">Rate</th><th className="text-right">Amount</th></tr>
+            <tr><th className="py-2">Description</th><th className="text-right">Amount</th></tr>
           </thead>
           <tbody>
-            {(b.costItems || []).map((it) => (
-              <tr key={it._id} className="border-b border-gray-100">
-                <td data-card="title" className="py-2"><span className="font-medium text-gray-900">{it.label}</span>{it.meta && <span className="ml-1 text-xs text-gray-400">({it.meta})</span>}</td>
-                <td data-th="Qty" className="text-center text-gray-600">{it.qty}</td>
-                <td data-th="Rate" className="text-right text-gray-600">{money(it.rate, cur)}</td>
-                <td data-th="Amount" className="text-right font-medium">{money(it.amount, cur)}</td>
-              </tr>
-            ))}
+            <tr className="border-b border-gray-100 align-top">
+              <td data-card="title" className="py-2">
+                <span className="font-medium text-gray-900">
+                  Tour package{(b.destinations || []).length ? ` — ${b.destinations.map((d) => d.name).join(', ')}` : ''}{b.nights ? ` (${b.nights}N/${b.days_count || b.nights + 1}D)` : ''}
+                </span>
+                {(b.costItems || []).length > 0 && (
+                  <ul className="mt-1 list-disc pl-5 text-xs text-gray-500">
+                    {b.costItems.map((it, i) => (
+                      <li key={it._id || i}>{it.label}{it.meta ? ` (${it.meta})` : ''}</li>
+                    ))}
+                  </ul>
+                )}
+              </td>
+              <td data-th="Amount" className="py-2 text-right font-medium">{money(b.totalAmount, cur)}</td>
+            </tr>
           </tbody>
         </table>
 

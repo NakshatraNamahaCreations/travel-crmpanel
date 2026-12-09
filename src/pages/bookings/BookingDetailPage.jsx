@@ -391,6 +391,9 @@ export default function BookingDetailPage() {
               <p className="mt-1.5 text-sm text-gray-400">Not Set</p>
             </div>
 
+            {/* Driver & vehicle — printed on the trip voucher */}
+            <DriverCard booking={b} />
+
             {/* Financial summary */}
             <div className="card overflow-hidden p-0">
               <div className="flex items-center justify-between px-3 py-2">
@@ -428,6 +431,60 @@ export default function BookingDetailPage() {
       )}
 
       <SharePackageModal quoteId={shareQuoteId} open={!!shareQuoteId} onClose={() => setShareQuoteId(null)} />
+    </div>
+  );
+}
+
+/** The trip's driver and vehicle. Saved on the booking and printed on the trip voucher. */
+function DriverCard({ booking }) {
+  const qc = useQueryClient();
+  const d = booking.driver || {};
+  const [editing, setEditing] = useState(false);
+  const [f, setF] = useState({});
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const open = () => {
+    setF({ name: d.name || '', phone: d.phone || '', vehicle: d.vehicle || '', vehicleNumber: d.vehicleNumber || '', notes: d.notes || '' });
+    setEditing(true);
+  };
+  const mut = useMutation({
+    mutationFn: () => bookingsApi.setDriver(booking._id, f),
+    onSuccess: () => {
+      toast.success('Driver details saved');
+      setEditing(false);
+      qc.invalidateQueries({ queryKey: ['booking', booking._id] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const has = d.name || d.phone || d.vehicle || d.vehicleNumber;
+
+  return (
+    <div className="card p-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Driver &amp; Vehicle</h3>
+        {!editing && <button onClick={open} className="text-gray-400 hover:text-gray-600" title="Edit driver details"><Pencil size={13} /></button>}
+      </div>
+      {editing ? (
+        <div className="mt-2 space-y-1.5">
+          <input className="input py-1 text-sm" placeholder="Driver name" value={f.name} onChange={set('name')} />
+          <input className="input py-1 text-sm" placeholder="Driver phone" value={f.phone} onChange={set('phone')} />
+          <input className="input py-1 text-sm" placeholder="Vehicle (e.g. Innova Crysta)" value={f.vehicle} onChange={set('vehicle')} />
+          <input className="input py-1 text-sm" placeholder="Vehicle number" value={f.vehicleNumber} onChange={set('vehicleNumber')} />
+          <textarea className="input py-1 text-sm" rows={2} placeholder="Notes (optional)" value={f.notes} onChange={set('notes')} />
+          <div className="flex gap-2 pt-1">
+            <button className="btn-primary flex-1 text-xs" disabled={mut.isPending} onClick={() => mut.mutate()}>{mut.isPending ? 'Saving…' : 'Save'}</button>
+            <button className="btn-secondary flex-1 text-xs" onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+        </div>
+      ) : has ? (
+        <div className="mt-1.5 space-y-0.5 text-sm">
+          {d.name && <p className="font-medium text-gray-900">{d.name}</p>}
+          {d.phone && <p className="text-gray-600">{d.phone}</p>}
+          {(d.vehicle || d.vehicleNumber) && <p className="text-gray-600">{[d.vehicle, d.vehicleNumber].filter(Boolean).join(' · ')}</p>}
+          {d.notes && <p className="text-xs text-gray-400">{d.notes}</p>}
+        </div>
+      ) : (
+        <p className="mt-1.5 text-sm text-gray-400">Not Set</p>
+      )}
     </div>
   );
 }

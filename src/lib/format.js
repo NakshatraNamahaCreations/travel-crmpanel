@@ -16,3 +16,14 @@ export const capitalise = (s) => {
   const v = String(s ?? '');
   return v ? v[0].toUpperCase() + v.slice(1) : v;
 };
+
+/**
+ * A datetime-local box's value ("2026-12-08T21:51") as a full ISO time in the user's own
+ * timezone. Sent raw, the server (which runs on UTC) reads it as 21:51 UTC, which is 03:21 the
+ * next day in India: a payment logged at 9:51 PM showed up dated the following day.
+ */
+export const localInputToIso = (v) => {
+  if (!v) return undefined;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+};

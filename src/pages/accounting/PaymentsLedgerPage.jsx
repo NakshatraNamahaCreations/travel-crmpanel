@@ -11,7 +11,7 @@ import { useDebounced } from '../../hooks/useDebounced.js';
 import { company } from '../../config/company.js';
 import { money } from '../../lib/pricing.js';
 import { cn } from '../../lib/cn.js';
-import { tripNo } from '../../lib/format.js';
+import { tripNo, localInputToIso } from '../../lib/format.js';
 import Modal from '../../components/ui/Modal.jsx';
 import AccountSelect from '../../components/form/AccountSelect.jsx';
 
@@ -84,7 +84,7 @@ function LogPaymentModal({ inst, direction, onClose, onSaved, edit = false }) {
 
   const mut = useMutation({
     mutationFn: () => {
-      const payload = { ...f, paidAmount: Number(f.paidAmount), paidOn: f.paidOn || undefined };
+      const payload = { ...f, paidAmount: Number(f.paidAmount), paidOn: localInputToIso(f.paidOn) };
       return edit ? installmentsApi.editPayment(inst._id, payload) : installmentsApi.logPayment(inst._id, payload);
     },
     onSuccess: () => { toast.success(edit ? 'Payment updated' : 'Payment logged'); onSaved(); },

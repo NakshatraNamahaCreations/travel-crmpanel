@@ -5,6 +5,7 @@ export const bookingsApi = {
   get: (id) => api.get(`/bookings/${id}`).then((r) => r.data.data),
   fromQuote: (quoteId, payload) => api.post(`/bookings/from-quote/${quoteId}`, payload || {}).then((r) => r.data.data),
   setStatus: (id, status) => api.patch(`/bookings/${id}/status`, { status }).then((r) => r.data.data),
+  setDriver: (id, payload) => api.patch(`/bookings/${id}/driver`, payload).then((r) => r.data.data),
   remove: (id) => api.delete(`/bookings/${id}`).then((r) => r.data.data),
 
   updateInstalmentSchedule: (id, payload) => api.put(`/bookings/${id}/instalment-schedule`, payload).then((r) => r.data.data),

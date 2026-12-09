@@ -12,7 +12,7 @@ import { useDebounced } from '../../hooks/useDebounced.js';
 import AsyncSelect from '../../components/form/AsyncSelect.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
 import { cn } from '../../lib/cn.js';
-import { tripNo } from '../../lib/format.js';
+import { tripNo, localInputToIso } from '../../lib/format.js';
 
 const PAGE_SIZE = 15;
 const EMPTY_FILTERS = { destinations: [], sources: [], tags: [], salesTeam: null, owners: [], createdAfter: '', createdBefore: '', startAfter: '', startBefore: '' };
@@ -535,7 +535,7 @@ function AddFollowUpModal({ query, onClose, onSaved }) {
       query: query._id,
       body: body.trim(),
       isActionable: actionable,
-      dueDate: dueDate || undefined,
+      dueDate: localInputToIso(dueDate),
       assignedTo: assignee?._id,
     }),
     onSuccess: () => { toast.success('Follow-up added'); onSaved(); },

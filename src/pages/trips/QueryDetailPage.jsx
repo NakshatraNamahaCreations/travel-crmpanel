@@ -19,7 +19,7 @@ import { useAuth } from '../../store/AuthContext.jsx';
 import { usersApi, inclusionExclusionApi } from '../../api/masterData.js';
 import { cn } from '../../lib/cn.js';
 import { groupHotelOptions, hotelsBilledTotal } from '../../lib/pricing.js';
-import { tripNo } from '../../lib/format.js';
+import { tripNo, localInputToIso } from '../../lib/format.js';
 import { company } from '../../config/company.js';
 import Modal from '../../components/ui/Modal.jsx';
 import AsyncSelect from '../../components/form/AsyncSelect.jsx';
@@ -144,7 +144,7 @@ function AddCommentModal({ open, onClose, onSave, pending }) {
   const [assignee, setAssignee] = useState(null);
   const submit = () => {
     if (!body.trim()) return toast.error('Enter a comment');
-    onSave({ body, isActionable: actionable, dueDate: dueDate || undefined, assignedTo: assignee?._id });
+    onSave({ body, isActionable: actionable, dueDate: localInputToIso(dueDate), assignedTo: assignee?._id });
     setBody(''); setDueDate(''); setAssignee(null); setActionable(true);
   };
   return (
@@ -1522,7 +1522,7 @@ function LogPaymentModal({ inst, onClose, onSaved, edit = false }) {
   const mut = useMutation({
     mutationFn: () => {
       const payload = {
-        paidOn: f.paidOn,
+        paidOn: localInputToIso(f.paidOn),
         reference: f.reference,
         paidAmount: finalAmount,
         ...(taxBill ? { taxableValue: Number(f.taxableValue) || 0, gstPercent: Number(f.gstPercent) || 0, taxAmount } : {}),
