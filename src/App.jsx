@@ -210,14 +210,14 @@ export default function App() {
             routed or captured are admin/manager, since one wrong rule silently
             misroutes every enquiry that follows. */}
         <Route path="/leads/sources" element={<LeadSourcesPage />} />
-        <Route path="/leads/assignment" element={<ProtectedRoute roles={['admin', 'manager']}><LeadAssignmentPage /></ProtectedRoute>} />
+        <Route path="/leads/assignment" element={<ProtectedRoute roles={['admin', 'manager']} perms={['leads.edit', 'leads.assign']}><LeadAssignmentPage /></ProtectedRoute>} />
         <Route path="/leads/tracking-links" element={<TrackingLinksPage />} />
-        <Route path="/leads/capture" element={<ProtectedRoute roles={['admin', 'manager']}><LeadCapturePage /></ProtectedRoute>} />
-        <Route path="/leads/setup" element={<ProtectedRoute roles={['admin', 'manager']}><LeadSetupPage /></ProtectedRoute>} />
-        <Route path="/leads/integrations" element={<ProtectedRoute roles={['admin', 'manager']}><IntegrationsPage /></ProtectedRoute>} />
-        <Route path="/leads/integrations/new" element={<ProtectedRoute roles={['admin', 'manager']}><NewIntegrationPage /></ProtectedRoute>} />
-        <Route path="/leads/integrations/:kind/new" element={<ProtectedRoute roles={['admin', 'manager']}><CreateIntegrationPage /></ProtectedRoute>} />
-        <Route path="/leads/integrations/:id" element={<ProtectedRoute roles={['admin', 'manager']}><IntegrationDetailPage /></ProtectedRoute>} />
+        <Route path="/leads/capture" element={<ProtectedRoute roles={['admin', 'manager']} perms={['leads.edit']}><LeadCapturePage /></ProtectedRoute>} />
+        <Route path="/leads/setup" element={<ProtectedRoute roles={['admin', 'manager']} perms={['leads.edit']}><LeadSetupPage /></ProtectedRoute>} />
+        <Route path="/leads/integrations" element={<ProtectedRoute roles={['admin', 'manager']} perms={['leads.edit']}><IntegrationsPage /></ProtectedRoute>} />
+        <Route path="/leads/integrations/new" element={<ProtectedRoute roles={['admin', 'manager']} perms={['leads.edit']}><NewIntegrationPage /></ProtectedRoute>} />
+        <Route path="/leads/integrations/:kind/new" element={<ProtectedRoute roles={['admin', 'manager']} perms={['leads.edit']}><CreateIntegrationPage /></ProtectedRoute>} />
+        <Route path="/leads/integrations/:id" element={<ProtectedRoute roles={['admin', 'manager']} perms={['leads.edit']}><IntegrationDetailPage /></ProtectedRoute>} />
 
         {/* Accounting menu — Module 7 */}
         <Route path="/accounting/payments" element={<PaymentsLedgerPage direction="incoming" />} />
@@ -262,19 +262,19 @@ export default function App() {
         <Route path="/services/import" element={<ImportPage />} />
 
         {/* Settings / admin */}
-        <Route path="/settings/users" element={<ProtectedRoute roles={['admin', 'manager']}><UsersPage /></ProtectedRoute>} />
-        <Route path="/settings/organization" element={<ProtectedRoute roles={['admin', 'manager']}><OrganizationPage /></ProtectedRoute>} />
-        <Route path="/settings/quotation-template" element={<ProtectedRoute roles={["admin","manager"]}><QuotationTemplatePage /></ProtectedRoute>} />
-        <Route path="/settings/terms-policies" element={<ProtectedRoute roles={['admin', 'manager']}><TermsPoliciesPage /></ProtectedRoute>} />
-        <Route path="/settings/org-profile" element={<ProtectedRoute roles={['admin', 'manager']}><OrgProfilePage /></ProtectedRoute>} />
-        <Route path="/settings/destinations" element={<ProtectedRoute roles={['admin', 'manager']}><DestinationsPage /></ProtectedRoute>} />
-        <Route path="/settings/cities" element={<ProtectedRoute roles={['admin', 'manager']}><CitiesPage /></ProtectedRoute>} />
-        <Route path="/settings/states" element={<ProtectedRoute roles={['admin', 'manager']}><StatesPage /></ProtectedRoute>} />
-        <Route path="/settings/inclusions-exclusions" element={<ProtectedRoute roles={['admin', 'manager']}><InclusionsExclusionsPage /></ProtectedRoute>} />
+        <Route path="/settings/users" element={<ProtectedRoute roles={['admin', 'manager']} perms={['users.create', 'users.edit', 'users.delete']}><UsersPage /></ProtectedRoute>} />
+        <Route path="/settings/organization" element={<ProtectedRoute roles={['admin', 'manager']} perms={['teams.create', 'teams.edit', 'teams.delete']}><OrganizationPage /></ProtectedRoute>} />
+        <Route path="/settings/quotation-template" element={<ProtectedRoute roles={["admin","manager"]} perms={['settings.edit']}><QuotationTemplatePage /></ProtectedRoute>} />
+        <Route path="/settings/terms-policies" element={<ProtectedRoute roles={['admin', 'manager']} perms={['settings.edit']}><TermsPoliciesPage /></ProtectedRoute>} />
+        <Route path="/settings/org-profile" element={<ProtectedRoute roles={['admin', 'manager']} perms={['settings.edit']}><OrgProfilePage /></ProtectedRoute>} />
+        <Route path="/settings/destinations" element={<ProtectedRoute roles={['admin', 'manager']} perms={['masterdata.create', 'masterdata.edit', 'masterdata.delete']}><DestinationsPage /></ProtectedRoute>} />
+        <Route path="/settings/cities" element={<ProtectedRoute roles={['admin', 'manager']} perms={['masterdata.create', 'masterdata.edit', 'masterdata.delete']}><CitiesPage /></ProtectedRoute>} />
+        <Route path="/settings/states" element={<ProtectedRoute roles={['admin', 'manager']} perms={['masterdata.create', 'masterdata.edit', 'masterdata.delete']}><StatesPage /></ProtectedRoute>} />
+        <Route path="/settings/inclusions-exclusions" element={<ProtectedRoute roles={['admin', 'manager']} perms={['masterdata.create', 'masterdata.edit', 'masterdata.delete']}><InclusionsExclusionsPage /></ProtectedRoute>} />
         <Route path="/settings/profile" element={<ProfilePage />} />
         <Route path="/tasks" element={<TasksPage />} />
-        <Route path="/whatsapp/connection" element={<ProtectedRoute roles={["admin", "manager"]}><WhatsappConnectionPage /></ProtectedRoute>} />
-        <Route path="/whatsapp/templates" element={<ProtectedRoute roles={["admin", "manager"]}><WhatsappTemplatesPage /></ProtectedRoute>} />
+        <Route path="/whatsapp/connection" element={<ProtectedRoute roles={["admin", "manager"]} perms={['whatsapp.create', 'whatsapp.edit', 'whatsapp.delete']}><WhatsappConnectionPage /></ProtectedRoute>} />
+        <Route path="/whatsapp/templates" element={<ProtectedRoute roles={["admin", "manager"]} perms={['whatsapp.create', 'whatsapp.edit', 'whatsapp.delete']}><WhatsappTemplatesPage /></ProtectedRoute>} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/whats-new" element={<Placeholder title="What's New" />} />
       </Route>

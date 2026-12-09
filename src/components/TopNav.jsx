@@ -22,11 +22,11 @@ const GROUPS = [
   {
     label: 'Leads', icon: Megaphone, side: 'left', modules: ['leads'], items: [
       { label: 'Lead Sources', to: '/leads/sources' },
-      { label: 'Auto Assignment', to: '/leads/assignment' },
-      { label: 'Integrations', to: '/leads/integrations', roles: ['admin', 'manager'] },
+      { label: 'Auto Assignment', to: '/leads/assignment', roles: ['admin', 'manager'], perms: ['leads.edit', 'leads.assign'] },
+      { label: 'Integrations', to: '/leads/integrations', roles: ['admin', 'manager'], perms: ['leads.edit'] },
       { label: 'Tracking Links', to: '/leads/tracking-links' },
-      { label: 'UTM Capture', to: '/leads/capture' },
-      { label: 'Setup', to: '/leads/setup' },
+      { label: 'UTM Capture', to: '/leads/capture', roles: ['admin', 'manager'], perms: ['leads.edit'] },
+      { label: 'Setup', to: '/leads/setup', roles: ['admin', 'manager'], perms: ['leads.edit'] },
     ],
   },
   {
@@ -40,41 +40,41 @@ const GROUPS = [
   },
   {
     label: 'Accounting', icon: Wallet, side: 'left', roles: ['admin', 'manager', 'accounts'], modules: ['accounting'], items: [
-      { label: 'Incoming Payments', to: '/accounting/payments' },
-      { label: 'Outgoing Payments', to: '/accounting/ledger' },
-      { label: 'Invoices', to: '/accounting/invoices' },
-      { label: 'Trip Check In/Out Report', to: '/accounting/trip-check-in-out' },
-      { label: 'Accounts', to: '/accounting/accounts' },
-      { label: 'Transactions', to: '/accounting/transactions' },
+      { label: 'Incoming Payments', to: '/accounting/payments', perms: ['payments.create', 'payments.cancel'] },
+      { label: 'Outgoing Payments', to: '/accounting/ledger', perms: ['payments.create', 'payments.cancel'] },
+      { label: 'Invoices', to: '/accounting/invoices', perms: ['invoices.create', 'invoices.edit', 'invoices.delete'] },
+      { label: 'Trip Check In/Out Report', to: '/accounting/trip-check-in-out', perms: ['accounting.create', 'accounting.edit', 'accounting.delete'] },
+      { label: 'Accounts', to: '/accounting/accounts', perms: ['accounting.create', 'accounting.edit', 'accounting.delete'] },
+      { label: 'Transactions', to: '/accounting/transactions', perms: ['accounting.create', 'accounting.edit', 'accounting.delete'] },
     ],
   },
   {
     label: 'Services', icon: Briefcase, side: 'right', roles: ['admin', 'manager', 'operations'], modules: ['hotels', 'transport', 'activities'], items: [
-      { label: 'Hotels', to: '/services/hotels' },
-      { label: 'Hotel Prices', to: '/services/hotel-prices' },
-      { label: 'Transport', to: '/services/transport' },
-      { label: 'Transport Prices', to: '/services/transport-prices' },
-      { label: 'Travel Activities', to: '/services/activities' },
-      { label: 'Travel Activity Prices', to: '/services/activity-prices' },
+      { label: 'Hotels', to: '/services/hotels', perms: ['hotels.create', 'hotels.edit', 'hotels.delete'] },
+      { label: 'Hotel Prices', to: '/services/hotel-prices', perms: ['hotels.create', 'hotels.edit', 'hotels.delete'] },
+      { label: 'Transport', to: '/services/transport', perms: ['transport.create', 'transport.edit', 'transport.delete'] },
+      { label: 'Transport Prices', to: '/services/transport-prices', perms: ['transport.create', 'transport.edit', 'transport.delete'] },
+      { label: 'Travel Activities', to: '/services/activities', perms: ['activities.create', 'activities.edit', 'activities.delete'] },
+      { label: 'Travel Activity Prices', to: '/services/activity-prices', perms: ['activities.create', 'activities.edit', 'activities.delete'] },
     ],
   },
   {
     label: 'WhatsApp', icon: MessageCircle, side: 'right', roles: ['admin', 'manager'], modules: ['whatsapp'], items: [
-      { label: 'Connection', to: '/whatsapp/connection' },
-      { label: 'Message Templates', to: '/whatsapp/templates' },
+      { label: 'Connection', to: '/whatsapp/connection', perms: ['whatsapp.create', 'whatsapp.edit', 'whatsapp.delete'] },
+      { label: 'Message Templates', to: '/whatsapp/templates', perms: ['whatsapp.create', 'whatsapp.edit', 'whatsapp.delete'] },
     ],
   },
   {
     label: 'Settings', icon: Settings, side: 'right', roles: ['admin', 'manager'], items: [
-      { label: 'Users & Roles', to: '/settings/users' },
-      { label: 'Organization Profile', to: '/settings/org-profile' },
-      { label: 'Quotation Template', to: '/settings/quotation-template' },
-      { label: 'Terms & Policies', to: '/settings/terms-policies' },
-      { label: 'Organization & Teams', to: '/settings/organization' },
-      { label: 'Destinations', to: '/settings/destinations' },
-      { label: 'Cities / Towns', to: '/settings/cities' },
-      { label: 'States / Regions', to: '/settings/states' },
-      { label: 'Inclusions & Exclusions', to: '/settings/inclusions-exclusions' },
+      { label: 'Users & Roles', to: '/settings/users', perms: ['users.create', 'users.edit', 'users.delete'] },
+      { label: 'Organization Profile', to: '/settings/org-profile', perms: ['settings.edit'] },
+      { label: 'Quotation Template', to: '/settings/quotation-template', perms: ['settings.edit'] },
+      { label: 'Terms & Policies', to: '/settings/terms-policies', perms: ['settings.edit'] },
+      { label: 'Organization & Teams', to: '/settings/organization', perms: ['teams.create', 'teams.edit', 'teams.delete'] },
+      { label: 'Destinations', to: '/settings/destinations', perms: ['masterdata.create', 'masterdata.edit', 'masterdata.delete'] },
+      { label: 'Cities / Towns', to: '/settings/cities', perms: ['masterdata.create', 'masterdata.edit', 'masterdata.delete'] },
+      { label: 'States / Regions', to: '/settings/states', perms: ['masterdata.create', 'masterdata.edit', 'masterdata.delete'] },
+      { label: 'Inclusions & Exclusions', to: '/settings/inclusions-exclusions', perms: ['masterdata.create', 'masterdata.edit', 'masterdata.delete'] },
     ],
   },
 ];
@@ -100,18 +100,25 @@ const MOBILE_ALIGN = {
 };
 
 export default function TopNav() {
-  const { user, hasRole, hasModule, logout, organization } = useAuth();
+  const { user, hasRole, hasModule, canAny, logout, organization } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
   const [openMenu, setOpenMenu] = useState(null); // group label | 'profile' | null
   const [term, setTerm] = useState('');
 
+  // An item shows when the role allows it (the group's and the item's own roles), or when the
+  // person was given one of its permissions in Users & Roles — a sales user ticked for
+  // "Hotels › Create" gets Services › Hotels without becoming operations.
+  const ticked = (i) => !!(i.perms && user?.permissions && canAny(...i.perms));
+  const roleOk = (g, i) => (!g.roles || hasRole(...g.roles)) && (!i.roles || hasRole(...i.roles));
   const visible = GROUPS
     // Drop items whose module the plan doesn't include (Services spans three),
     // then drop any group left with nothing to show.
-    .map((g) => (g.modules ? { ...g, items: g.items.filter((i) => hasModule(moduleForPath(i.to) ?? g.modules[0]) && (!i.roles || hasRole(...i.roles))) } : g))
-    .filter((g) => !g.roles || hasRole(...g.roles))
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((i) => (!g.modules || hasModule(moduleForPath(i.to) ?? g.modules[0])) && (roleOk(g, i) || ticked(i))),
+    }))
     .filter((g) => g.items.length > 0);
   const leftGroups = visible.filter((g) => g.side === 'left');
   const rightGroups = visible.filter((g) => g.side === 'right');

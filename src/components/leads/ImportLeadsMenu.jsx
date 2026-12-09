@@ -9,7 +9,7 @@ import { SheetMark } from './IntegrationLogo.jsx';
  * keep coming in. Linking a sheet is an integration, so admins and managers only.
  */
 export default function ImportLeadsMenu() {
-  const { hasRole, can } = useAuth();
+  const { can } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -19,7 +19,7 @@ export default function ImportLeadsMenu() {
   }, []);
 
   const canUpload = can('trips.create');
-  const canLink = hasRole('admin', 'manager') && can('leads.edit');
+  const canLink = can('leads.edit');
   if (!canUpload && !canLink) return null;
 
   const item = 'flex items-start gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-slate-50';

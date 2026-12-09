@@ -60,8 +60,8 @@ const placeholdersIn = (body) => [...new Set([...String(body || '').matchAll(/\{
 
 export default function WhatsappTemplatesPage() {
   const qc = useQueryClient();
-  const { hasRole } = useAuth();
-  const canWrite = hasRole('admin', 'manager');
+  const { can } = useAuth();
+  const canWrite = can('whatsapp.create') || can('whatsapp.edit');
 
   const { data: res, isLoading } = useQuery({
     queryKey: ['whatsapp-templates'],

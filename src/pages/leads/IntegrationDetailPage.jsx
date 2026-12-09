@@ -366,8 +366,15 @@ function SheetSetup({ it, canEdit }) {
         <li className="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-900">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            {it.isActive ? 'Live: the sheet is read every 5 minutes; each new row becomes a lead.' : 'Paused: the sheet is not being read.'}
+            {it.isActive ? 'Live: the sheet is read every 10 seconds; each new row becomes a lead.' : 'Paused: the sheet is not being read.'}
             {s.lastSyncAt && <> Last read <b>{ago(s.lastSyncAt)}</b>, {s.lastRowCount ?? 0} rows.</>}
+            {s.lastChange && (
+              <span className="mt-1 block">
+                New rows found <b>{ago(s.lastChange.at)}</b>: {s.lastChange.created || 0} new lead{s.lastChange.created === 1 ? '' : 's'}
+                {s.lastChange.merged ? <>, <b>{s.lastChange.merged} added to an existing lead</b> (same phone or email as a lead from the last 30 days, so no new lead was made)</> : null}
+                {s.lastChange.failed ? <>, <b className="text-red-700">{s.lastChange.failed} skipped</b> ({s.lastChange.error || 'no phone or email'})</> : null}.
+              </span>
+            )}
           </p>
         </li>
       )}
@@ -827,7 +834,7 @@ export default function IntegrationDetailPage() {
     if (it.type === 'google_sheet') {
       return it.sheet?.lastError
         ? <Chip className="border-red-200 bg-red-50 text-red-700">Can't read the sheet</Chip>
-        : <Chip className="border-emerald-200 bg-emerald-50 text-emerald-700">Reading every 5 min{it.sheet?.lastSyncAt ? ` · last ${ago(it.sheet.lastSyncAt)}` : ''}</Chip>;
+        : <Chip className="border-emerald-200 bg-emerald-50 text-emerald-700">Reading every 10 sec{it.sheet?.lastSyncAt ? ` · last ${ago(it.sheet.lastSyncAt)}` : ''}</Chip>;
     }
     if (it.type === 'meta') {
       return m.connected

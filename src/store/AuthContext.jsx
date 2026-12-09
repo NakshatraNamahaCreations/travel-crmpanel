@@ -65,6 +65,8 @@ export function AuthProvider({ children }) {
     // Fine-grained permission check, e.g. can('payments.cancel').
     // Falls back to true when the server didn't send a permission list (older sessions).
     can: (key) => (user?.permissions ? user.permissions.includes(key) : true),
+    // Any one of several keys, e.g. canAny('hotels.create', 'hotels.edit').
+    canAny: (...keys) => (user?.permissions ? keys.some((k) => user.permissions.includes(k)) : true),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

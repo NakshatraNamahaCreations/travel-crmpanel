@@ -18,7 +18,7 @@ const SAMPLE_ROWS = [
 
 export default function UploadQueriesPage() {
   const navigate = useNavigate();
-  const { user, hasRole } = useAuth();
+  const { can } = useAuth();
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState(false);
   const [source, setSource] = useState(null);
@@ -69,7 +69,7 @@ export default function UploadQueriesPage() {
 
       <div className="px-6 py-7">
         {/* Keeps coming in: a linked sheet instead of a one-off file */}
-        {hasRole('admin', 'manager') && (
+        {can('leads.edit') && (
           <Link to="/leads/integrations/google-sheet/new" className="mb-6 flex max-w-3xl items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900 transition hover:border-emerald-300">
             <FileSpreadsheet size={18} className="shrink-0 text-emerald-700" />
             <span className="flex-1"><b>Your leads are in a Google Sheet that keeps growing?</b> Link the sheet instead: new rows come in as leads automatically.</span>
@@ -98,7 +98,8 @@ export default function UploadQueriesPage() {
           </div>
           <div>
             <label className="label">Sales Person</label>
-            <AsyncSelect loadOptions={usersApi.search} value={owner} onChange={setOwner} placeholder={`You (${user?.name?.split(' ')[0]})`} />
+            <AsyncSelect loadOptions={usersApi.search} value={owner} onChange={setOwner} placeholder="Auto-assign (lead automation)" />
+            <p className="mt-1 text-xs text-slate-500">Leave empty and each lead goes to the team by your Auto Assignment rules. If automation is off, they come to you.</p>
           </div>
         </div>
 
@@ -111,6 +112,12 @@ export default function UploadQueriesPage() {
         {result && (
           <div className="mt-6 rounded-2xl border border-green-200 bg-green-50 p-5">
             <p className="flex items-center gap-2 font-semibold text-green-800"><CheckCircle2 size={18} /> Imported {result.created} of {result.totalRows} rows</p>
+            {result.autoAssign && (
+              <p className="mt-1 text-sm text-green-700">
+                {result.assigned} assigned to the team automatically
+                {result.created - result.assigned > 0 ? `; ${result.created - result.assigned} stayed with you (Auto Assignment is off, or nobody was available)` : ''}.
+              </p>
+            )}
             {result.queryNumbers?.length > 0 && <p className="mt-1 text-sm text-green-700">Query #s: {result.queryNumbers.join(', ')}</p>}
             {result.errors?.length > 0 && (
               <div className="mt-2 text-sm text-amber-700">
