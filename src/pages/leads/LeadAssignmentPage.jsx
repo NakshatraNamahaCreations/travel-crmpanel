@@ -129,7 +129,15 @@ export default function LeadAssignmentPage() {
     onSuccess: (_d, vars) => {
       invalidate();
       const rep = team.find((r) => r._id === vars.userId);
-      if (rep) toast.success(rep.name + (vars.patch.accepts === false ? ' will be skipped' : ' is available'));
+      if (!rep || vars.quiet) return;
+      const p = vars.patch;
+      toast.success(
+        p.accepts === false ? rep.name + ' will be skipped'
+          : p.accepts === true ? rep.name + ' is available'
+            : p.capacity !== undefined ? rep.name + ': limit ' + (p.capacity ? p.capacity + ' open leads' : 'removed (no limit)')
+              : p.awayUntil !== undefined ? (p.awayUntil ? rep.name + ' is on leave' : rep.name + ' is back')
+                : 'Saved for ' + rep.name
+      );
     },
     onError,
   });
@@ -438,10 +446,19 @@ export default function LeadAssignmentPage() {
           <div className="min-w-0">
             <h2 className="text-[15px] font-semibold text-slate-900">Team and availability</h2>
             <p className="text-[12px] text-slate-500">
-              Switch somebody off when they are on leave — they are skipped automatically and their limit is respected.
+              Leads are shared among the sales users below. Admins and managers only get a lead when a rule names them or it is given to them by hand; open leads they still hold move to the sales team automatically every few minutes. Switch somebody off when they are on leave — they are skipped automatically and their limit is respected.
             </p>
           </div>
-          <div className="ml-auto flex flex-wrap gap-2 text-[11px]">
+          <div className="ml-auto flex flex-wrap items-center gap-2 text-[11px]">
+            {canEdit && team.length > 1 && (
+              <AllLimits
+                onApply={async (n) => {
+                  for (const r of team) await saveRep.mutateAsync({ userId: r._id, patch: { capacity: n }, quiet: true });
+                  toast.success(n ? 'Everyone can now hold ' + n + ' open leads' : 'Limit removed for everyone');
+                }}
+                busy={saveRep.isPending}
+              />
+            )}
             <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700">
               {team.filter((r) => r.available).length} available
             </span>
@@ -525,6 +542,7 @@ export default function LeadAssignmentPage() {
                   />
                 </label>
               )}
+              {canEdit && <RepLimits rep={r} busy={saveRep.isPending} save={(patch) => saveRep.mutate({ userId: r._id, patch })} />}
             </div>
           ))}
         </div>
@@ -913,3 +931,66 @@ function NewRuleForm({ meta, onSubmit, onCancel, pending }) {
     </form>
   );
 }
+
+/** Most open leads a person holds at once (0 = no limit), and leave dates. */
+function RepLimits({ rep, save, busy }) {
+  const [cap, setCap] = useState(String(rep.capacity ?? 25));
+  const [until, setUntil] = useState(rep.awayUntil ? String(rep.awayUntil).slice(0, 10) : '');
+  const [why, setWhy] = useState(rep.awayReason || '');
+  useEffect(() => { setCap(String(rep.capacity ?? 25)); }, [rep.capacity]);
+  useEffect(() => { setUntil(rep.awayUntil ? String(rep.awayUntil).slice(0, 10) : ''); setWhy(rep.awayReason || ''); }, [rep.awayUntil, rep.awayReason]);
+  const capN = Math.round(Number(cap));
+  const capOk = cap !== '' && Number.isFinite(capN) && capN >= 0 && capN <= 500;
+  const capDirty = capOk && capN !== (rep.capacity ?? 25);
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <div className="mt-2.5 space-y-2 border-t border-slate-100 pt-2.5 text-[11.5px] text-slate-600">
+      <div className="flex items-center justify-between gap-2">
+        <span>Lead limit <small className="text-slate-400">(0 = no limit)</small></span>
+        <span className="flex items-center gap-1">
+          <input
+            type="number" min="0" max="500" value={cap}
+            onChange={(e) => setCap(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && capDirty) save({ capacity: capN }); }}
+            className="input h-7 w-[64px] px-2 py-0 text-right text-[12px]"
+            aria-label={'Lead limit for ' + rep.name}
+          />
+          {capDirty && <button type="button" disabled={busy} onClick={() => save({ capacity: capN })} className="btn-primary h-7 px-2 py-0 text-[11px]">Save</button>}
+        </span>
+      </div>
+      {!capOk && cap !== '' && <p className="text-[11px] text-red-600">Enter a number from 0 to 500.</p>}
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span>On leave until</span>
+          <input type="date" min={today} value={until} onChange={(e) => setUntil(e.target.value)} className="input h-7 w-[132px] px-2 py-0 text-[12px]" aria-label={'Leave until for ' + rep.name} />
+        </div>
+        {until && (
+          <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Reason (optional)" maxLength={120} className="input mt-1.5 h-7 px-2 py-0 text-[12px]" />
+        )}
+        <div className="mt-1.5 flex justify-end gap-1.5">
+          {rep.awayUntil && (
+            <button type="button" disabled={busy} onClick={() => save({ awayUntil: null })} className="btn-secondary h-7 px-2 py-0 text-[11px]">Back now</button>
+          )}
+          {until && (until !== (rep.awayUntil ? String(rep.awayUntil).slice(0, 10) : '') || why !== (rep.awayReason || '')) && (
+            <button type="button" disabled={busy} onClick={() => save({ awayUntil: until + 'T23:59:59', awayReason: why })} className="btn-primary h-7 px-2 py-0 text-[11px]">Save leave</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** One limit for every sales user at once. */
+function AllLimits({ onApply, busy }) {
+  const [v, setV] = useState('');
+  const n = Math.round(Number(v));
+  const okN = v !== '' && Number.isFinite(n) && n >= 0 && n <= 500;
+  return (
+    <span className="flex items-center gap-1 rounded-full bg-slate-50 py-0.5 pl-2.5 pr-1 text-slate-600">
+      Limit for everyone
+      <input type="number" min="0" max="500" value={v} onChange={(e) => setV(e.target.value)} placeholder="25" className="input h-6 w-[56px] px-1.5 py-0 text-right text-[11px]" aria-label="Lead limit for everyone" />
+      <button type="button" disabled={!okN || busy} onClick={async () => { await onApply(n); setV(''); }} className="btn-primary h-6 px-2 py-0 text-[11px]">Apply</button>
+    </span>
+  );
+}
+
