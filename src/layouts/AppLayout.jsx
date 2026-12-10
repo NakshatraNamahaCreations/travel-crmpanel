@@ -5,6 +5,7 @@ import { X, AlertTriangle, Lock } from 'lucide-react';
 import TopNav from '../components/TopNav.jsx';
 import { useAuth } from '../store/AuthContext.jsx';
 import { moduleForPath, moduleLabel } from '../config/modules.js';
+import { pageForPath } from '../lib/permissions.js';
 import { useQuery } from '@tanstack/react-query';
 import { orgProfileApi } from '../api/orgProfile.js';
 import { applyOrgProfile } from '../config/company.js';
@@ -120,11 +121,27 @@ function ModuleLocked({ module }) {
   );
 }
 
+// Shown when Users & Roles has the page's "View" unticked for this person.
+function PageLocked({ label }) {
+  return (
+    <div className="mx-auto max-w-md px-4 py-16 text-center">
+      <Lock size={28} className="mx-auto mb-3 text-slate-300" />
+      <h1 className="text-lg font-semibold text-slate-900">You can&apos;t open {label}</h1>
+      <p className="mt-1.5 text-sm text-slate-500">
+        This page is switched off for your account. Ask your admin to tick it under Settings › Users &amp; Roles.
+      </p>
+      <Link to="/" className="btn-primary mt-5 inline-block">Back to dashboard</Link>
+    </div>
+  );
+}
+
 function GatedOutlet() {
   const { pathname } = useLocation();
-  const { hasModule } = useAuth();
+  const { hasModule, user, can } = useAuth();
   const module = moduleForPath(pathname);
   if (module && !hasModule(module)) return <ModuleLocked module={module} />;
+  const page = user?.pagePerms && user.role !== 'owner' ? pageForPath(pathname) : null;
+  if (page && !can(page.key)) return <PageLocked label={page.label} />;
   return <Suspense fallback={<PageLoading />}><Outlet /></Suspense>;
 }
 

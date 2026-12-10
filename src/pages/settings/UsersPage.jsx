@@ -14,7 +14,8 @@ import DataTable from '../../components/ui/DataTable.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import { cn } from '../../lib/cn.js';
 import { capitalise } from '../../lib/format.js';
-import { PERMISSION_MODULES, ACTION_LABELS, roleDefaultGranted } from '../../lib/permissions.js';
+import { roleDefaultGranted } from '../../lib/permissions.js';
+import PermissionSections from '../../components/PermissionSections.jsx';
 import FilterDrawer, { countFilters } from '../../components/ui/FilterDrawer.jsx';
 
 const ROLES = ['admin', 'manager', 'sales', 'operations', 'accounts'];
@@ -72,6 +73,16 @@ function UserForm({ existing, onSaved }) {
     return next;
   });
 
+  // The section's "All pages" tick: every page in it on (or off) for this person.
+  const setPerms = (keys, val) => setOverrides((o) => {
+    const next = { ...o };
+    for (const key of keys) {
+      if (val === roleGrants(key)) delete next[key];
+      else next[key] = val;
+    }
+    return next;
+  });
+
   const mut = useMutation({
     mutationFn: () => {
       const payload = { name: f.name, phone: f.phone, role: f.role, permissionOverrides: overrides };
@@ -113,26 +124,12 @@ function UserForm({ existing, onSaved }) {
           )}
         </div>
         <p className="mb-2 text-xs text-slate-400">Unchecked = blocked for this user. Ticked boxes are what this role already allows; anything you change here applies to this person only.</p>
-        <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
-          {PERMISSION_MODULES.map((m) => (
-            <div key={m.key} className="rounded-lg bg-slate-50 px-3 py-2">
-              <div className="mb-1.5 text-xs font-semibold text-slate-600">{m.label}</div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                {m.actions.map((a) => {
-                  const key = `${m.key}.${a}`;
-                  const checked = effective(key);
-                  const overridden = overrides[key] !== undefined;
-                  return (
-                    <label key={key} className="flex cursor-pointer items-center gap-1.5 text-[13px]">
-                      <input type="checkbox" checked={checked} onChange={() => togglePerm(key)} className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
-                      <span className={cn(!checked && 'text-slate-400 line-through', overridden && 'font-semibold text-brand-700')}>{ACTION_LABELS[a]}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
+        <PermissionSections
+          isChecked={effective}
+          onToggle={togglePerm}
+          setMany={setPerms}
+          keyClass={(key) => overrides[key] !== undefined && 'font-semibold text-brand-700'}
+        />
       </div>
 
       <div className="flex justify-end pt-2"><button className="btn-primary" disabled={mut.isPending}>{mut.isPending ? 'Saving…' : isEdit ? 'Update User' : 'Create User'}</button></div>

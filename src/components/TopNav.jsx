@@ -10,6 +10,7 @@ import { useAuth } from '../store/AuthContext.jsx';
 import { notificationsApi } from '../api/notifications.js';
 import { cn } from '../lib/cn.js';
 import { moduleForPath } from '../config/modules.js';
+import { viewKeyFor } from '../lib/permissions.js';
 
 const GROUPS = [
   {
@@ -100,7 +101,7 @@ const MOBILE_ALIGN = {
 };
 
 export default function TopNav() {
-  const { user, hasRole, hasModule, canAny, logout, organization } = useAuth();
+  const { user, hasRole, hasModule, can, canAny, logout, organization } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
@@ -112,12 +113,19 @@ export default function TopNav() {
   // "Hotels › Create" gets Services › Hotels without becoming operations.
   const ticked = (i) => !!(i.perms && user?.permissions && canAny(...i.perms));
   const roleOk = (g, i) => (!g.roles || hasRole(...g.roles)) && (!i.roles || hasRole(...i.roles));
+  // With page ticks (Users & Roles › "Pages it can see") the tick alone decides. An older
+  // server without them falls back to role + action ticks.
+  const byTick = !!user?.pagePerms && user.role !== 'owner';
+  const showItem = (g, i) => {
+    const key = byTick && viewKeyFor(i.to);
+    return key ? can(key) : roleOk(g, i) || ticked(i);
+  };
   const visible = GROUPS
     // Drop items whose module the plan doesn't include (Services spans three),
     // then drop any group left with nothing to show.
     .map((g) => ({
       ...g,
-      items: g.items.filter((i) => (!g.modules || hasModule(moduleForPath(i.to) ?? g.modules[0])) && (roleOk(g, i) || ticked(i))),
+      items: g.items.filter((i) => (!g.modules || hasModule(moduleForPath(i.to) ?? g.modules[0])) && showItem(g, i)),
     }))
     .filter((g) => g.items.length > 0);
   const leftGroups = visible.filter((g) => g.side === 'left');

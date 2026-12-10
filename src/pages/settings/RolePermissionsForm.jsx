@@ -3,9 +3,8 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { ShieldCheck, RotateCcw, Loader2, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { rolePermissionsApi } from '../../api/rolePermissions.js';
-import { PERMISSION_MODULES, ACTION_LABELS } from '../../lib/permissions.js';
+import PermissionSections from '../../components/PermissionSections.jsx';
 import Select from '../../components/form/Select.jsx';
-import { cn } from '../../lib/cn.js';
 import { capitalise } from '../../lib/format.js';
 
 /**
@@ -44,6 +43,9 @@ export default function RolePermissionsForm({ onSaved, canEdit = true }) {
 
   const toggle = (key) =>
     setGranted((g) => (g.includes(key) ? g.filter((k) => k !== key) : [...g, key]));
+
+  const setMany = (keys, val) =>
+    setGranted((g) => (val ? [...new Set([...g, ...keys])] : g.filter((k) => !keys.includes(k))));
 
   const save = useMutation({
     mutationFn: (permissions) => rolePermissionsApi.save(role, permissions),
@@ -113,34 +115,12 @@ export default function RolePermissionsForm({ onSaved, canEdit = true }) {
         </span>
       </p>
 
-      <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
-        {PERMISSION_MODULES.map((m) => (
-          <div key={m.key} className="rounded-lg bg-slate-50 px-3 py-2">
-            <div className="mb-1.5 text-xs font-semibold text-slate-600">{m.label}</div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-              {m.actions.map((a) => {
-                const key = `${m.key}.${a}`;
-                const checked = granted.includes(key);
-                return (
-                  <label
-                    key={key}
-                    className={cn('flex items-center gap-1.5 text-[13px]', editable ? 'cursor-pointer' : 'cursor-not-allowed')}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={!editable}
-                      onChange={() => toggle(key)}
-                      className="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500 disabled:opacity-50"
-                    />
-                    <span className={cn(!checked && 'text-slate-400 line-through')}>{ACTION_LABELS[a]}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
+      <PermissionSections
+        isChecked={(key) => granted.includes(key)}
+        onToggle={toggle}
+        setMany={setMany}
+        disabled={!editable}
+      />
 
       {editable && (
         <div className="flex items-center justify-end gap-2 pt-1">
