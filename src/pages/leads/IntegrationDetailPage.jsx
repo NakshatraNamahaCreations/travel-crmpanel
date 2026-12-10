@@ -10,6 +10,7 @@ import {
 import { integrationsApi, integrationLookups } from '../../api/integrations.js';
 import IntegrationLogo from '../../components/leads/IntegrationLogo.jsx';
 import LeadQualityToggle from '../../components/leads/LeadQualityToggle.jsx';
+import { api } from '../../api/client.js';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
 import { useAuth } from '../../store/AuthContext.jsx';
 import { cn } from '../../lib/cn.js';
@@ -99,7 +100,31 @@ const PLATFORM_STYLE = {
   google: 'bg-sky-50 text-sky-700 border-sky-200',
 };
 
-function LeadsTab({ it }) {
+function LeadsTab({ it, canEdit }) {
+  const confirm = useConfirm();
+  const qcl = useQueryClient();
+  // Later copies of one person nobody has worked on (see removeDuplicateLeads on the server).
+  const dupMut = useMutation({
+    mutationFn: (dryRun) => api.post(`/integrations/${it._id}/remove-duplicates`, { dryRun }).then((r) => r.data.data),
+    onError: (e) => toast.error(errText(e)),
+  });
+  const removeDuplicates = async () => {
+    const d = await dupMut.mutateAsync(true);
+    if (!d.removable) {
+      toast.success(d.duplicates ? `${d.duplicates} repeat lead(s) found, but they have been worked on, so they were kept.` : 'No duplicate leads.');
+      return;
+    }
+    const sample = d.list.slice(0, 6).map((x) => `#${x.queryNumber} ${x.name || ''} (copy of #${x.keptNumber})`).join('\n');
+    if (!(await confirm({
+      title: `Remove ${d.removable} duplicate lead${d.removable === 1 ? '' : 's'}?`,
+      message: `The first trip of each person is kept. Only untouched copies are removed (still New Query, no quotation, comment or quality mark).\n\n${sample}${d.list.length > 6 ? `\n…and ${d.list.length - 6} more` : ''}`,
+      confirmLabel: 'Remove duplicates',
+    }))) return;
+    const r = await dupMut.mutateAsync(false);
+    toast.success(`${r.removed} duplicate lead${r.removed === 1 ? '' : 's'} removed`);
+    qcl.invalidateQueries({ queryKey: ['integration-leads', it._id] });
+    qcl.invalidateQueries({ queryKey: ['integration', it._id] });
+  };
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
@@ -114,7 +139,7 @@ function LeadsTab({ it }) {
     queryKey: ['integration-leads', it._id, page, term, quality],
     queryFn: () => integrationsApi.leads(it._id, { page, limit: 20, search: term || undefined, quality: quality || undefined }),
     placeholderData: keepPreviousData,
-    refetchInterval: 20000,
+    refetchInterval: 3000, // new leads show up within seconds (only while the tab is open)
   });
   const rows = q.data?.data || [];
   const meta = q.data?.meta || {};
@@ -144,10 +169,17 @@ function LeadsTab({ it }) {
             Every enquiry this integration brought in. Each one is a trip in the CRM, with its source recorded.
           </p>
         </div>
-        <label className="relative w-full max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input className="input pl-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, email…" />
-        </label>
+        <div className="flex w-full max-w-md items-center gap-2">
+          {canEdit && (
+            <button type="button" className="btn-secondary whitespace-nowrap" disabled={dupMut.isPending} onClick={() => removeDuplicates().catch(() => {})}>
+              {dupMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Remove duplicates
+            </button>
+          )}
+          <label className="relative w-full">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input className="input pl-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone, email…" />
+          </label>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 border-b border-slate-100 bg-slate-50/60 sm:grid-cols-4">
@@ -617,7 +649,7 @@ function MetaSetup({ it, canEdit }) {
           <p>
             <b>Fully automatic:</b> every lead from any Lead Ad (Instant Form) campaign on the Pages switched on above arrives as a
             new trip within seconds through the webhook. As a safety net the CRM also checks each Page for new leads every
-            10 minutes, so nothing is missed. Each lead records its source (Facebook or Instagram), Page, form, campaign and ad.
+            30 seconds, so nothing is missed. Each lead records its source (Facebook or Instagram), Page, form, campaign and ad.
           </p>
         </div>
         <p>
@@ -977,7 +1009,7 @@ export default function IntegrationDetailPage() {
           ))}
         </div>
 
-        {activeTab === 'leads' && <LeadsTab it={it} />}
+        {activeTab === 'leads' && <LeadsTab it={it} canEdit={canEdit} />}
         {activeTab === 'setup' && (
           <div className="card max-w-4xl">
             {it.type === 'google_ads' && <GoogleSetup it={it} />}

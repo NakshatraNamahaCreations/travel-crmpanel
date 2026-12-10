@@ -58,7 +58,7 @@ export function ConfirmProvider({ children }) {
               </span>
               <div className="flex-1">
                 <h3 className="font-semibold text-slate-900">{state.title}</h3>
-                <p className="mt-1 text-sm text-slate-500">{state.message}</p>
+                <p className="mt-1 whitespace-pre-line text-sm text-slate-500">{state.message}</p>
               </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">

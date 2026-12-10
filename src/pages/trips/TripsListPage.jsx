@@ -109,10 +109,12 @@ export default function TripsListPage() {
   // so you're never stranded past the end of a smaller filtered list.
   useEffect(() => { setPage(1); }, [status, debounced, applied, sort]);
 
-  const statsQ = useQuery({ queryKey: ['query-stats'], queryFn: queriesApi.stats });
+  // Refreshes on its own so new leads appear without pressing Refresh (only while the tab is open).
+  const statsQ = useQuery({ queryKey: ['query-stats'], queryFn: queriesApi.stats, refetchInterval: 10000 });
   const listQ = useQuery({
     queryKey: ['queries', status, debounced, applied, page, sort],
     queryFn: () => queriesApi.list({ status, search: debounced, page, limit: PAGE_SIZE, sort, ...filterParams() }),
+    refetchInterval: 5000,
   });
 
   const counts = Object.fromEntries((statsQ.data?.counts || []).map((c) => [c.value, c.count]));
