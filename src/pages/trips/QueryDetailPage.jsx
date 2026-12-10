@@ -1,4 +1,5 @@
 import { openDocument, saveDocument, tripRef } from '../../lib/pdfFallback.js';
+import LeadQualityToggle from '../../components/leads/LeadQualityToggle.jsx';
 import { useState, useRef, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -270,6 +271,13 @@ const lostMut = useMutation({
               <span className="flex items-center gap-1"><Users size={12} /> {paxLabel(q.pax)}</span>
               <span className="flex items-center gap-1"><Phone size={12} /> {q.guest?.phones?.[0] ? `+${q.guest.phones[0].countryCode} ${q.guest.phones[0].number}` : '—'}</span>
             </div>
+            {/* Lead quality, marked after the first call. Only on open enquiries. */}
+            {['new_query', 'in_progress'].includes(q.status) && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                <span>Lead quality:</span>
+                <LeadQualityToggle queryId={id} value={q.leadQuality} invalidate={[['query', id]]} />
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-4">
             <div className="text-right">

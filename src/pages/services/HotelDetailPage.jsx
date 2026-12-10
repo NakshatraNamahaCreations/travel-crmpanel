@@ -246,9 +246,10 @@ export default function HotelDetailPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [tab, setTab] = useState('Details');
+  // imgModal holds which photo is being edited: 'imageUrl', 'imageUrl2' or false.
   const [imgModal, setImgModal] = useState(false);
   const [imgUrl, setImgUrl] = useState('');
-  const [imgBroken, setImgBroken] = useState(false);
+  const [imgBroken, setImgBroken] = useState({});
 
   const { data: h, isLoading } = useQuery({
     queryKey: ['hotel', id],
@@ -265,13 +266,13 @@ export default function HotelDetailPage() {
   });
 
   const saveImage = useMutation({
-    mutationFn: (url) => hotelsApi.update(id, { imageUrl: url }),
+    mutationFn: (url) => hotelsApi.update(id, { [imgModal]: url }),
     onSuccess: () => {
       toast.success('Image updated');
       qc.invalidateQueries({ queryKey: ['hotel', id] });
       setImgModal(false);
       setImgUrl('');
-      setImgBroken(false);
+      setImgBroken({});
     },
     onError: () => toast.error('Failed to save image'),
   });
@@ -328,28 +329,34 @@ export default function HotelDetailPage() {
           </div>
 
           <div>
-            <div className="flex h-44 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
-              {h.imageUrl && !imgBroken ? (
-                <img
-                  key={h.imageUrl}
-                  src={h.imageUrl}
-                  alt={h.name}
-                  className="h-full w-full object-cover"
-                  onError={() => setImgBroken(true)}
-                />
-              ) : (
-                <div className="flex flex-col items-center gap-1">
-                  <ImageOff className="text-gray-300" size={40} />
-                  {imgBroken && <p className="text-xs text-gray-400">Image URL not accessible</p>}
+            <div className="grid gap-3">
+              {['imageUrl', 'imageUrl2'].map((k, i) => (
+                <div key={k}>
+                  <div className="flex h-32 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+                    {h[k] && !imgBroken[k] ? (
+                      <img
+                        key={h[k]}
+                        src={h[k]}
+                        alt={`${h.name} ${i + 1}`}
+                        className="h-full w-full object-cover"
+                        onError={() => setImgBroken((b) => ({ ...b, [k]: true }))}
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-1">
+                        <ImageOff className="text-gray-300" size={32} />
+                        {imgBroken[k] && <p className="text-xs text-gray-400">Image URL not accessible</p>}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => { setImgUrl(h[k] || ''); setImgBroken((b) => ({ ...b, [k]: false })); setImgModal(k); }}
+                    className="btn-secondary mt-2 w-full text-sm"
+                  >
+                    <Image size={14} /> {h[k] ? `Change Image ${i + 1}` : `Add Image ${i + 1}`}
+                  </button>
                 </div>
-              )}
+              ))}
             </div>
-            <button
-              onClick={() => { setImgUrl(h.imageUrl || ''); setImgBroken(false); setImgModal(true); }}
-              className="btn-secondary mt-2 w-full text-sm"
-            >
-              <Image size={14} /> {h.imageUrl ? 'Change Image' : 'Add Image URL'}
-            </button>
           </div>
         </div>
 
@@ -425,7 +432,7 @@ export default function HotelDetailPage() {
       </div>
 
       {imgModal && (
-        <Modal open onClose={() => setImgModal(false)} title="Hotel Image">
+        <Modal open onClose={() => setImgModal(false)} title={imgModal === 'imageUrl2' ? 'Hotel Image 2' : 'Hotel Image 1'}>
           <div className="space-y-4">
             {imgUrl && (
               <img src={imgUrl} alt="Preview" className="h-40 w-full rounded-lg border border-gray-200 object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
@@ -435,7 +442,7 @@ export default function HotelDetailPage() {
               <ImageUrlInput value={imgUrl} onChange={setImgUrl} placeholder="https://example.com/hotel.jpg" />
             </div>
             <div className="flex justify-end gap-2">
-              {h.imageUrl && (
+              {h[imgModal] && (
                 <button onClick={() => saveImage.mutate('')} disabled={saveImage.isPending} className="btn-secondary text-sm text-red-600">Remove</button>
               )}
               <button onClick={() => saveImage.mutate(imgUrl.trim())} disabled={!imgUrl.trim() || saveImage.isPending} className="btn-primary text-sm">

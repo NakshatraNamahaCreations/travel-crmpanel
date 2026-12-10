@@ -62,8 +62,8 @@ export const PAGE_SECTIONS = [
     { id: 'transactions', label: 'Transactions', to: '/accounting/transactions', roles: ['accounts'] },
   ] },
   { key: 'services', label: 'Services', modules: ['hotels', 'transport', 'activities'], pages: [
-    { id: 'hotels', label: 'Hotels', to: '/services/hotels', roles: ['operations'] },
-    { id: 'hotel_prices', label: 'Hotel Prices', to: '/services/hotel-prices', roles: ['operations'] },
+    { id: 'hotels', label: 'Hotels', to: '/services/hotels', roles: ['operations', 'sales'] },
+    { id: 'hotel_prices', label: 'Hotel Prices', to: '/services/hotel-prices', roles: ['operations', 'sales'] },
     { id: 'transport', label: 'Transport', to: '/services/transport', roles: ['operations'] },
     { id: 'transport_prices', label: 'Transport Prices', to: '/services/transport-prices', roles: ['operations'] },
     { id: 'activities', label: 'Travel Activities', to: '/services/activities', roles: ['operations'] },
@@ -109,7 +109,7 @@ const BASE = [
   'quotes.create', 'quotes.edit',
 ];
 const ROLE_ACTIONS = {
-  sales: [...BASE],
+  sales: [...BASE, 'hotels.create'],
   operations: [
     ...BASE,
     'hotels.create', 'hotels.edit', 'hotels.delete',

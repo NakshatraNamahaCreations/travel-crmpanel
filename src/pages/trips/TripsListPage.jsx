@@ -11,6 +11,7 @@ import { useAuth } from '../../store/AuthContext.jsx';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import AsyncSelect from '../../components/form/AsyncSelect.jsx';
 import Pagination from '../../components/ui/Pagination.jsx';
+import UnassignedLeadsBanner from '../../components/UnassignedLeadsBanner.jsx';
 import { cn } from '../../lib/cn.js';
 import { tripNo, localInputToIso } from '../../lib/format.js';
 
@@ -288,6 +289,7 @@ export default function TripsListPage() {
             </div>
           ) : (
             <>
+            <UnassignedLeadsBanner />
             {/* Result count + Sort By (Sembark-style) */}
             <div className="mb-3 flex items-center justify-between gap-2 px-1">
               <span className="flex items-center gap-2 text-[12.5px] text-gray-600">

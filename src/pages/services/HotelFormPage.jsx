@@ -10,6 +10,7 @@ import { placesApi } from '../../api/places.js';
 import AsyncSelect from '../../components/form/AsyncSelect.jsx';
 import CreatableSelect from '../../components/form/CreatableSelect.jsx';
 import FormSection from '../../components/form/FormSection.jsx';
+import ImageUrlInput from '../../components/form/ImageUrlInput.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
 
 const COUNTRY_CODES = [
@@ -45,7 +46,7 @@ const initial = {
   mealPlans: [], roomGroups: [emptyGroup()],
   applyRestrictionsToAll: true, restrictionRoomTypes: [], soldoutDates: [], blackoutDates: [],
   checkIn: '12:00', checkOut: '11:59', childFrom: 6, childTo: 12,
-  paymentPreference: '', detailsLink: '',
+  paymentPreference: '', detailsLink: '', imageUrl: '', imageUrl2: '',
 };
 
 function RequiredHint({ children }) {
@@ -107,6 +108,7 @@ export default function HotelFormPage() {
       checkIn: existing.checkIn || '12:00', checkOut: existing.checkOut || '11:59',
       childFrom: existing.childEbAge?.from ?? 6, childTo: existing.childEbAge?.to ?? 12,
       paymentPreference: existing.paymentPreference || '', detailsLink: existing.detailsLink || '',
+      imageUrl: existing.imageUrl || '', imageUrl2: existing.imageUrl2 || '',
     });
   }, [existing]);
 
@@ -182,6 +184,8 @@ export default function HotelFormPage() {
         paymentPreference: form.paymentPreference || undefined,
         phones: form.phones.filter((p) => p.number.trim()), email: form.email || undefined,
         detailsLink: form.detailsLink || undefined,
+        // Sent even when empty so clearing a photo on edit removes it.
+        imageUrl: (form.imageUrl || '').trim(), imageUrl2: (form.imageUrl2 || '').trim(),
       };
       const saved = isEdit ? await hotelsApi.update(id, payload) : await hotelsApi.create(payload);
       toast.success(isEdit ? 'Hotel updated' : 'Hotel created');
@@ -387,6 +391,17 @@ export default function HotelFormPage() {
           {/* Payment + More */}
           <FormSection title="Payment Preferences" description="Select / create a payment preference by which this hotel accepts the payments.">
             <div><label className="label">Payment Preference <span className="label-optional">(optional)</span></label><CreatableSelect category="paymentPreference" value={form.paymentPreference} onChange={set('paymentPreference')} placeholder="Type to search..." /></div>
+          </FormSection>
+          <FormSection title="Hotel Photos" description="Two photos of the hotel. They show on the hotel page and in the quotation PDF.">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {['imageUrl', 'imageUrl2'].map((k, i) => (
+                <div key={k}>
+                  <label className="label">Image {i + 1} <span className="label-optional">(optional)</span></label>
+                  <ImageUrlInput value={form[k]} onChange={set(k)} placeholder="https://example.com/hotel.jpg" />
+                  {form[k] && <img src={form[k]} alt="" className="mt-2 h-28 w-full rounded-lg object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+                </div>
+              ))}
+            </div>
           </FormSection>
           <FormSection title="More Details" description="Attach more details such as hotel's details link etc.">
             <div><label className="label">Hotel Images / Details Link <span className="label-optional">(optional)</span></label><input className="input" placeholder="e.g. https://www.hotelname.com/images" value={form.detailsLink} onChange={setEvt('detailsLink')} /></div>

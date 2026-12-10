@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { integrationsApi, integrationLookups } from '../../api/integrations.js';
 import IntegrationLogo from '../../components/leads/IntegrationLogo.jsx';
+import LeadQualityToggle from '../../components/leads/LeadQualityToggle.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
 import { useAuth } from '../../store/AuthContext.jsx';
 import { cn } from '../../lib/cn.js';
@@ -103,19 +104,29 @@ function LeadsTab({ it }) {
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
   const [open, setOpen] = useState(null);
+  const [quality, setQuality] = useState('');
   useEffect(() => {
     const t = setTimeout(() => { setTerm(search.trim()); setPage(1); }, 350);
     return () => clearTimeout(t);
   }, [search]);
 
   const q = useQuery({
-    queryKey: ['integration-leads', it._id, page, term],
-    queryFn: () => integrationsApi.leads(it._id, { page, limit: 20, search: term || undefined }),
+    queryKey: ['integration-leads', it._id, page, term, quality],
+    queryFn: () => integrationsApi.leads(it._id, { page, limit: 20, search: term || undefined, quality: quality || undefined }),
     placeholderData: keepPreviousData,
     refetchInterval: 20000,
   });
   const rows = q.data?.data || [];
   const meta = q.data?.meta || {};
+  const qc = meta.qualityCounts || {};
+  const qTotal = Object.values(qc).reduce((a, b) => a + b, 0);
+  const QUALITY_TABS = [
+    ['', 'All', qTotal],
+    ['none', 'Not marked', qc.none || 0],
+    ['qualified', 'Qualified', qc.qualified || 0],
+    ['not_qualified', 'Not Qualified', qc.not_qualified || 0],
+    ['not_answered', 'Not Answered', qc.not_answered || 0],
+  ];
 
   const sourceLabel = (r) => {
     if (it.type === 'google_ads') return 'Google Ads';
@@ -153,11 +164,24 @@ function LeadsTab({ it }) {
         ))}
       </div>
 
+      <div className="flex flex-wrap gap-1.5 border-b border-slate-100 px-5 py-2.5">
+        {QUALITY_TABS.map(([k, label, n]) => (
+          <button
+            key={k || 'all'}
+            type="button"
+            onClick={() => { setQuality(k); setPage(1); }}
+            className={cn('rounded-full border px-3 py-1 text-[12.5px] font-medium', quality === k ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300')}
+          >
+            {label} <span className={quality === k ? 'text-white/80' : 'text-slate-400'}>{n}</span>
+          </button>
+        ))}
+      </div>
+
       {q.isLoading ? (
         <p className="px-5 py-10 text-center text-[13px] text-slate-500">Loading leads…</p>
       ) : !rows.length ? (
         <p className="px-5 py-12 text-center text-[13px] text-slate-500">
-          {term ? 'No leads match your search.' : 'No leads yet. Finish the Setup tab — new leads appear here automatically.'}
+          {term || quality ? 'No leads match.' : 'No leads yet. Finish the Setup tab — new leads appear here automatically.'}
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -172,6 +196,7 @@ function LeadsTab({ it }) {
                 <th className="px-3 py-2.5">Trip</th>
                 <th className="px-3 py-2.5">Assigned to</th>
                 <th className="px-3 py-2.5">Status</th>
+                <th className="px-3 py-2.5">Lead quality</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -212,11 +237,12 @@ function LeadsTab({ it }) {
                       </td>
                       <td className="px-3 py-3 text-slate-700">{r.owner?.name || <span className="text-slate-400">Unassigned</span>}</td>
                       <td className="px-3 py-3"><span className="pill-neutral">{STATUS_LABEL[r.status] || r.status}</span></td>
+                      <td className="px-3 py-3"><LeadQualityToggle queryId={r._id} value={r.leadQuality} invalidate={[['integration-leads', it._id]]} /></td>
                     </tr>
                     {isOpen && (
                       <tr className="bg-slate-50/70">
                         <td />
-                        <td colSpan={7} className="px-3 pb-4 pt-1">
+                        <td colSpan={8} className="px-3 pb-4 pt-1">
                           <div className="grid gap-4 md:grid-cols-2">
                             <div>
                               <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-slate-500">Form answers</p>
@@ -462,6 +488,13 @@ function MetaSetup({ it, canEdit }) {
     onError: (e) => toast.error(errText(e)),
   });
 
+  const [capi, setCapi] = useState({ datasetId: m.datasetId || '', capiToken: '' });
+  const capiMut = useMutation({
+    mutationFn: (body) => integrationsApi.update(it._id, { meta: body }),
+    onSuccess: () => { toast.success('Saved'); setCapi((c) => ({ ...c, capiToken: '' })); refresh(); },
+    onError: (e) => toast.error(errText(e)),
+  });
+
   const credsDone = !!m.appId && m.hasAppSecret;
   const enabledPages = (m.pages || []).filter((p) => p.enabled);
 
@@ -600,6 +633,38 @@ function MetaSetup({ it, canEdit }) {
             Re-import last 30 days
           </button>
         </div>
+      </Step>
+
+      <Step n={6} title="Send lead quality back to Meta (optional)" done={!!m.datasetId && m.hasCapiToken}>
+        <p>
+          When your team marks a lead <b>Qualified</b>, <b>Not Qualified</b> or <b>Not Answered</b> in the Leads tab, the CRM can tell Meta,
+          so your ads learn which people are worth reaching (Meta calls this <i>Conversions API for CRM</i>).
+        </p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>Open <a className="text-brand-700 underline" href="https://business.facebook.com/events_manager2" target="_blank" rel="noreferrer">Events Manager</a> › <b>Connect data sources</b> › <b>CRM</b>, pick or create a dataset for your Page's lead forms.</li>
+          <li>Copy the <b>Dataset ID</b> (a number) and, under <b>Settings › Conversions API</b>, click <b>Generate access token</b>.</li>
+          <li>Paste both below and save. In Events Manager map the stages <b>Qualified</b>, <b>Not Qualified</b> and <b>Not Answered</b>, with Qualified as the quality you want more of.</li>
+        </ol>
+        <div className="grid gap-3 md:grid-cols-2">
+          <div>
+            <label className="label">Dataset ID</label>
+            <input className="input" value={capi.datasetId} onChange={(e) => setCapi({ ...capi, datasetId: e.target.value.trim() })} placeholder="e.g. 1234567890123456" disabled={!canEdit} />
+          </div>
+          <div>
+            <label className="label">Conversions API access token</label>
+            <input className="input font-mono" type="password" autoComplete="off" value={capi.capiToken} onChange={(e) => setCapi({ ...capi, capiToken: e.target.value.trim() })} placeholder={m.hasCapiToken ? 'Saved — paste a new one to replace' : 'From Events Manager › Settings'} disabled={!canEdit} />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn-primary" disabled={!canEdit || capiMut.isPending} onClick={() => capiMut.mutate(capi)}>
+            {capiMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save
+          </button>
+          {m.hasCapiToken && canEdit && (
+            <button type="button" className="btn-ghost" disabled={capiMut.isPending} onClick={() => capiMut.mutate({ datasetId: '', clearCapiToken: true })}>Stop sending</button>
+          )}
+          {m.datasetId && m.hasCapiToken && <Chip className="border-emerald-200 bg-emerald-50 text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> Lead quality is sent to Meta</Chip>}
+        </div>
+        <p className="text-[12px] text-slate-500">Without this the marks still work inside the CRM (filters, reports); they are just not sent to Meta.</p>
       </Step>
 
       <Help items={[
