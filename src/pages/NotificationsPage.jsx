@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCheck, Trash2, BookOpen, CreditCard, MessageSquare, Calendar, Package, RefreshCw, X, ShieldCheck } from 'lucide-react';
+import { Bell, CheckCheck, Trash2, BookOpen, CreditCard, MessageSquare, Calendar, Package, RefreshCw, X } from 'lucide-react';
 import { formatDistanceToNow, format, isToday, isYesterday } from 'date-fns';
 import toast from 'react-hot-toast';
 import { notificationsApi } from '../api/notifications.js';
@@ -15,7 +15,6 @@ const TYPE_META = {
   instalment_due:   { icon: Calendar,      color: 'text-red-500',    bg: 'bg-red-50'    },
   booking_status:   { icon: BookOpen,      color: 'text-indigo-500', bg: 'bg-indigo-50' },
   quote_accepted:   { icon: Package,       color: 'text-teal-500',   bg: 'bg-teal-50'   },
-  approval_request: { icon: ShieldCheck,   color: 'text-amber-600',  bg: 'bg-amber-50'  },
 };
 
 function groupByDate(items) {

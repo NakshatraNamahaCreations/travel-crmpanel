@@ -55,15 +55,6 @@ api.interceptors.response.use(
   async (error) => {
     const status = error.response?.status;
     const code = error.response?.data?.code;
-    // A non-admin's edit or delete needs their admin's code: ask for it, then send the same
-    // request again. Cancelling rejects with a plain message the page shows as usual.
-    if (status === 428 && code === 'APPROVAL_REQUIRED' && error.config && !error.config._approvalRetry) {
-      const { askApproval } = await import('../lib/approvalBus.js');
-      const approved = await askApproval(error.response.data.approval || {});
-      if (approved) return api.request({ ...error.config, _approvalRetry: true });
-      const what = error.response.data.approval?.action === 'delete' ? 'delete' : 'save the changes';
-      return Promise.reject(Object.assign(error, { message: `Not done: you need your admin's code to ${what}.`, approvalCancelled: true }));
-    }
     const message =
       error.response?.data?.message || error.message || 'Something went wrong';
     // Sign out of THIS area only — a 401 in the owner panel must not evict the agent signed
