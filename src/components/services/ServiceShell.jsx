@@ -1,4 +1,5 @@
 import { RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import PageBanner from '../ui/PageBanner.jsx';
 
 /**
  * Standard Services list page chrome: title, search, actions, "Showing N items".
@@ -23,56 +24,59 @@ export default function ServiceShell({
   rangeEnd,
 }) {
   return (
-    <div className="px-4 py-4 sm:px-6 sm:py-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-gray-900">{title}</h1>
-        <div className="flex items-center gap-2">
-          {showSearch && (
-            <div className="flex w-full items-center sm:w-72 gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm transition-colors focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-200">
-              <Search size={15} className="text-slate-400" />
-              <input
-                value={search}
-                onChange={(e) => onSearch?.(e.target.value)}
-                placeholder="Search..."
-                className="w-full text-sm outline-none"
-              />
-              {onFilterClick ? (
-                <button
-                  type="button"
-                  onClick={onFilterClick}
-                  title="Advanced Filters"
-                  className="relative -mr-1 rounded-md p-1 text-gray-400 transition-colors hover:bg-slate-100 hover:text-brand-600"
-                >
-                  <SlidersHorizontal size={15} />
-                  {filterCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 text-[9px] font-bold text-white">
-                      {filterCount}
-                    </span>
-                  )}
-                </button>
-              ) : (
-                <SlidersHorizontal size={15} className="text-gray-400" />
-              )}
-            </div>
-          )}
-          {actions}
-        </div>
-      </div>
-
-      <div className="mb-2 flex items-center gap-2 text-sm text-gray-500">
-        {total != null && (
-          <span>
-            {rangeStart != null && rangeEnd != null
-              ? `Showing ${rangeStart} - ${rangeEnd} of ${total} Items`
-              : `Showing ${total} Items`}
-          </span>
-        )}
-        {onRefresh && (
-          <button onClick={onRefresh} className="text-gray-400 hover:text-gray-700" title="Refresh">
-            <RefreshCw size={14} />
-          </button>
-        )}
-      </div>
+    <div className="px-4 py-5 sm:px-6 lg:py-6">
+      <PageBanner
+        title={title}
+        subtitle={(total != null || onRefresh) ? (
+          <>
+            {total != null && (
+              <span>
+                {total > 0 && rangeStart != null && rangeEnd != null
+                  ? `Showing ${rangeStart} - ${rangeEnd} of ${total} Items`
+                  : `Showing ${total} Items`}
+              </span>
+            )}
+            {onRefresh && (
+              <button onClick={onRefresh} className="rounded-md p-1 text-gold-300/80 transition hover:bg-white/10 hover:text-gold-200" title="Refresh">
+                <RefreshCw size={13} />
+              </button>
+            )}
+          </>
+        ) : null}
+        right={(showSearch || actions) ? (
+          <>
+            {showSearch && (
+              <div className="flex w-full items-center gap-2 rounded-lg border border-white/20 bg-white px-3 py-2 shadow-xs transition focus-within:ring-4 focus-within:ring-gold-300/40 sm:w-72">
+                <Search size={15} className="text-slate-400" />
+                <input
+                  value={search}
+                  onChange={(e) => onSearch?.(e.target.value)}
+                  placeholder="Search..."
+                  className="w-full bg-transparent text-[13px] text-slate-800 outline-none placeholder:text-slate-400"
+                />
+                {onFilterClick ? (
+                  <button
+                    type="button"
+                    onClick={onFilterClick}
+                    title="Advanced Filters"
+                    className="relative -mr-1 rounded-md p-1 text-gray-400 transition-colors hover:bg-slate-100 hover:text-brand-600"
+                  >
+                    <SlidersHorizontal size={15} />
+                    {filterCount > 0 && (
+                      <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 text-[9px] font-bold text-white">
+                        {filterCount}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <SlidersHorizontal size={15} className="text-gray-400" />
+                )}
+              </div>
+            )}
+              {actions}
+          </>
+        ) : null}
+      />
 
       {children}
     </div>

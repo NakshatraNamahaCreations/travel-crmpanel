@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Pencil, UserCheck, UserX, Trash2, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -11,6 +11,7 @@ import { useAuth } from '../../store/AuthContext.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
 import ServiceShell from '../../components/services/ServiceShell.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Pagination, { rangeOf } from '../../components/ui/Pagination.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import { cn } from '../../lib/cn.js';
 import { capitalise } from '../../lib/format.js';
@@ -148,9 +149,11 @@ export default function UsersPage() {
   const { can, user: me } = useAuth();
   const confirm = useConfirm();
 
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [debounced, filters]);
   const { data, isLoading } = useQuery({
-    queryKey: ['users', debounced, filters],
-    queryFn: () => usersApi.list({ search: debounced, limit: 50, ...(filters.role ? { role: filters.role } : {}) }),
+    queryKey: ['users', debounced, filters, page],
+    queryFn: () => usersApi.list({ search: debounced, page, limit: 20, ...(filters.role ? { role: filters.role } : {}) }),
   });
 
   const statusMut = useMutation({
@@ -221,13 +224,14 @@ export default function UsersPage() {
   ];
 
   return (
-    <ServiceShell title="Users & Teams" search={search} onSearch={setSearch} total={data?.meta?.total} onRefresh={refresh}
+    <ServiceShell title="Users & Teams" search={search} onSearch={setSearch} total={data?.meta?.total} {...rangeOf(data?.meta)} onRefresh={refresh}
       onFilterClick={() => setShowFilters(true)} filterCount={countFilters(filters)}
       actions={<>
         {can('users.edit') && <button onClick={() => setRolesOpen(true)} className="btn-secondary"><ShieldCheck size={16} /> Role Permissions</button>}
         {can('users.create') && <button onClick={() => setEditing('new')} className="btn-primary"><Plus size={16} /> Add User</button>}
       </>}>
       <DataTable columns={columns} rows={data?.data || []} loading={isLoading} emptyLabel="No users found." />
+      <Pagination page={data?.meta?.page || 1} totalPages={data?.meta?.totalPages || 1} onChange={setPage} />
       <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} fields={FILTER_FIELDS} initial={filters} empty={EMPTY_FILTERS} onApply={setFilters} />
       <Modal open={rolesOpen} onClose={() => setRolesOpen(false)} title="Role Permissions" width="max-w-2xl">
         {rolesOpen && <RolePermissionsForm canEdit={can('users.edit')} />}

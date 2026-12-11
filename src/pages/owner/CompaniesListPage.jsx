@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import Pagination, { useClientPage } from '../../components/ui/Pagination.jsx';
 import toast from 'react-hot-toast';
 import { Plus, Building2, QrCode } from 'lucide-react';
 import { ownerApi } from '../../api/owner.js';
@@ -44,6 +45,7 @@ export default function CompaniesListPage() {
   const qc = useQueryClient();
   const { data: orgs = [], isLoading } = useQuery({ queryKey: ['owner-orgs'], queryFn: ownerApi.listOrganizations });
   const { data: plans = [] } = useQuery({ queryKey: ['owner-plans'], queryFn: ownerApi.listPlans });
+  const pg = useClientPage(orgs, 20);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   // The company whose WhatsApp number is being linked, or null when the dialog is closed.
@@ -100,7 +102,7 @@ export default function CompaniesListPage() {
             {!isLoading && !orgs.length && (
               <tr><td colSpan={11} className="px-4 py-12 text-center text-slate-400">No companies yet — create the first one.</td></tr>
             )}
-            {orgs.map((o) => (
+            {pg.pageRows.map((o) => (
               <tr key={o._id} className="group border-b border-slate-100 last:border-0 md:hover:bg-slate-50/70">
                 <td data-card="title" className="px-4 py-3">
                   <Link to={`/owner/companies/${o._id}`} className="group/name flex items-center gap-2.5">
@@ -133,6 +135,7 @@ export default function CompaniesListPage() {
             ))}
           </tbody>
         </table>
+        <div className="pb-4"><Pagination page={pg.page} totalPages={pg.totalPages} onChange={pg.setPage} /></div>
       </div>
 
       {whatsappOrg && (

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Pagination from '../../components/ui/Pagination.jsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
@@ -21,9 +22,11 @@ export default function TransactionsPage() {
   const [showTxn, setShowTxn] = useState(false);
   const debounced = useDebounced(search);
 
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [period, debounced]);
   const { data, isLoading } = useQuery({
-    queryKey: ['transactions', period, debounced],
-    queryFn: () => transactionsApi.list({ period, search: debounced, limit: 50 }),
+    queryKey: ['transactions', period, debounced, page],
+    queryFn: () => transactionsApi.list({ period, search: debounced, page, limit: 20 }),
   });
   const items = data?.data || [];
   const refresh = () => qc.invalidateQueries({ queryKey: ['transactions'] });
@@ -87,6 +90,7 @@ export default function TransactionsPage() {
                 ))}
               </tbody>
             </table>
+            <div className="pb-4"><Pagination page={data?.meta?.page || 1} totalPages={data?.meta?.totalPages || 1} onChange={setPage} /></div>
           </div>
         </div>
       </div>

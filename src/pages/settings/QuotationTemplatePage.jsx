@@ -897,7 +897,7 @@ export default function QuotationTemplatePage() {
       {/* Preview: docked on the right on wide screens, over the page on small ones. Shows the
           latest quote (or a sample) with the settings on screen, before they are saved. */}
       {showPreview && (
-        <aside className="fixed bottom-0 right-0 top-[54px] z-20 w-full p-3 lg:w-[min(44vw,640px)]">
+        <aside className="fixed bottom-0 right-0 top-[58px] lg:top-16 z-20 w-full p-3 lg:w-[min(44vw,640px)]">
           <QuotePreviewPane payload={{ sample: true, template: quotationBlock() }} onClose={() => togglePreview(false)} />
         </aside>
       )}

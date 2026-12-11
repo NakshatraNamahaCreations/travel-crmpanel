@@ -1,3 +1,4 @@
+import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { useEffect, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -254,6 +255,7 @@ export default function CompanyDetailPage() {
           <div className="border-b border-slate-200 px-5 py-3.5">
             <h2 className="font-semibold text-slate-900">Latest Queries</h2>
           </div>
+          <ClientPaged rows={recentQueries}>{(pageRows) => (
           <table className="rt w-full text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -268,7 +270,7 @@ export default function CompanyDetailPage() {
               {!recentQueries.length && (
                 <tr><td colSpan={5} className="px-5 py-6 text-center text-slate-400">No queries yet.</td></tr>
               )}
-              {recentQueries.map((q) => (
+              {pageRows.map((q) => (
                 <tr key={q._id} className="border-b border-slate-50 last:border-0">
                   <td data-card="title" className="px-5 py-2.5 font-medium text-slate-900">#{q.queryNumber ?? '—'}</td>
                   <td data-th="Guest" className="px-5 py-2.5 text-slate-600">{q.guest?.name || '—'}</td>
@@ -279,12 +281,14 @@ export default function CompanyDetailPage() {
               ))}
             </tbody>
           </table>
+          )}</ClientPaged>
         </div>
 
         <div className="card card-flush rt-wrap">
           <div className="border-b border-slate-200 px-5 py-3.5">
             <h2 className="font-semibold text-slate-900">Latest Bookings</h2>
           </div>
+          <ClientPaged rows={recentBookings}>{(pageRows) => (
           <table className="rt w-full text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -299,7 +303,7 @@ export default function CompanyDetailPage() {
               {!recentBookings.length && (
                 <tr><td colSpan={5} className="px-5 py-6 text-center text-slate-400">No bookings yet.</td></tr>
               )}
-              {recentBookings.map((b) => (
+              {pageRows.map((b) => (
                 <tr key={b._id} className="border-b border-slate-50 last:border-0">
                   <td data-card="title" className="px-5 py-2.5 font-medium text-slate-900">#{b.bookingNumber ?? '—'}</td>
                   <td data-th="Guest" className="px-5 py-2.5 text-slate-600">{b.guest?.name || b.title || '—'}</td>
@@ -310,6 +314,7 @@ export default function CompanyDetailPage() {
               ))}
             </tbody>
           </table>
+          )}</ClientPaged>
         </div>
       </div>
 
@@ -345,6 +350,7 @@ export default function CompanyDetailPage() {
         {subscriptionPayments.length > 0 && (
           <div className="border-t border-slate-100 px-5 py-3">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Payment History</p>
+            <ClientPaged rows={subscriptionPayments}>{(pageRows) => (
             <table className="rt w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-slate-400">
@@ -356,7 +362,7 @@ export default function CompanyDetailPage() {
                 </tr>
               </thead>
               <tbody>
-                {subscriptionPayments.map((p) => (
+                {pageRows.map((p) => (
                   <tr key={p._id} className="border-t border-slate-100">
                     <td data-card="title" className="py-2 pr-4">{fmtDate(p.paidOn)}</td>
                     <td data-th="Plan" className="py-2 pr-4">{p.planName || p.plan?.name || '—'}</td>
@@ -367,6 +373,7 @@ export default function CompanyDetailPage() {
                 ))}
               </tbody>
             </table>
+            )}</ClientPaged>
           </div>
         )}
       </div>
@@ -443,6 +450,7 @@ export default function CompanyDetailPage() {
         <div className="border-b border-slate-200 px-5 py-3.5">
           <h2 className="font-semibold text-slate-900">Users ({users.length})</h2>
         </div>
+        <ClientPaged rows={users}>{(pageRows) => (
         <table className="rt w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -455,7 +463,7 @@ export default function CompanyDetailPage() {
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => (
+            {pageRows.map((u) => (
               <tr key={u._id} className="border-b border-slate-50 last:border-0">
                 <td data-card="title" className="px-5 py-2.5 font-medium text-slate-900">{u.name}</td>
                 <td data-th="Email" className="px-5 py-2.5 text-slate-600">{u.email}</td>
@@ -493,6 +501,7 @@ export default function CompanyDetailPage() {
             ))}
           </tbody>
         </table>
+        )}</ClientPaged>
       </div>
 
       {/* Rename modal */}

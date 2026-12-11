@@ -9,6 +9,7 @@ import { destinationsApi } from '../../api/masterData.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import ServiceShell from '../../components/services/ServiceShell.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Pagination, { rangeOf } from '../../components/ui/Pagination.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
 import FilterDrawer, { countFilters } from '../../components/ui/FilterDrawer.jsx';
 
@@ -55,12 +56,14 @@ export default function ActivitiesListPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const debounced = useDebounced(search);
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [debounced, filters]);
   const qc = useQueryClient();
   const confirm = useConfirm();
 
   const { data, isLoading } = useQuery({
-    queryKey: ['activities', debounced, filters],
-    queryFn: () => activitiesApi.list({ search: debounced, limit: 50, ...filterParams(filters) }),
+    queryKey: ['activities', debounced, filters, page],
+    queryFn: () => activitiesApi.list({ search: debounced, page, limit: 20, ...filterParams(filters) }),
   });
   const rows = data?.data || [];
 
@@ -117,6 +120,7 @@ export default function ActivitiesListPage() {
       search={search}
       onSearch={setSearch}
       total={data?.meta?.total}
+      {...rangeOf(data?.meta)}
       onRefresh={() => qc.invalidateQueries({ queryKey: ['activities'] })}
       onFilterClick={() => setShowFilters(true)}
       filterCount={countFilters(filters)}
@@ -129,6 +133,7 @@ export default function ActivitiesListPage() {
       }
     >
       <DataTable columns={columns} rows={rows} loading={isLoading} emptyLabel="No activities yet." />
+      <Pagination page={data?.meta?.page || 1} totalPages={data?.meta?.totalPages || 1} onChange={setPage} />
       <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} fields={FILTER_FIELDS} initial={filters} empty={EMPTY_FILTERS} onApply={setFilters} />
     </ServiceShell>
   );

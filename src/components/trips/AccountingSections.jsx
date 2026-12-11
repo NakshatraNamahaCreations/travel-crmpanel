@@ -1,3 +1,4 @@
+import { ClientPaged } from '../ui/Pagination.jsx';
 import { openDocument } from '../../lib/pdfFallback.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -694,7 +695,7 @@ function GstInvoiceForm({ initial, pending, onCancel, onSave }) {
 export function ProfitSection({ queryId, onGoToPayments }) {
   const { data: quotes = [] } = useQuery({ queryKey: ['quotes', queryId], queryFn: () => quotesApi.listForQuery(queryId) });
   const { data: sbs = [] } = useQuery({ queryKey: ['service-bookings', queryId], queryFn: () => serviceBookingsApi.list(queryId) });
-  const { data: instData } = useQuery({ queryKey: ['inst-all', queryId], queryFn: () => installmentsApi.list({ query: queryId }) });
+  const { data: instData } = useQuery({ queryKey: ['inst-all', queryId], queryFn: () => installmentsApi.list({ query: queryId, limit: 100 }) });
   const [showIncomplete, setShowIncomplete] = useState(false);
 
   const accepted = quotes.find((x) => x.status === 'accepted') || quotes[0];
@@ -756,12 +757,13 @@ export function ProfitSection({ queryId, onGoToPayments }) {
 
       {showNumbers && active.length > 0 && (
         <div className="rt-wrap card card-flush mt-3 overflow-x-auto">
+          <ClientPaged rows={active}>{(pageRows) => (
           <table className="rt w-full text-sm">
             <thead className="bg-slate-100 text-left text-xs font-semibold text-slate-600">
               <tr><th className="px-4 py-2.5">Service</th><th className="px-4 py-2.5">Kind</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5 text-right">Cost (INR)</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {active.map((s) => (
+              {pageRows.map((s) => (
                 <tr key={s._id}>
                   <td data-card="title" className="px-4 py-2.5 font-medium text-gray-800">{s.name || '—'}{s.detail ? <span className="block text-xs font-normal text-gray-400">{s.detail}</span> : null}</td>
                   <td data-th="Kind" className="px-4 py-2.5 capitalize text-gray-600">{s.kind}</td>
@@ -775,6 +777,7 @@ export function ProfitSection({ queryId, onGoToPayments }) {
               </tr>
             </tbody>
           </table>
+          )}</ClientPaged>
         </div>
       )}
 
@@ -786,12 +789,13 @@ export function ProfitSection({ queryId, onGoToPayments }) {
         </div>
       ) : (
         <div className="rt-wrap card card-flush overflow-x-auto">
+          <ClientPaged rows={transactions}>{(pageRows) => (
           <table className="rt w-full text-sm">
             <thead className="bg-slate-100 text-left text-xs font-semibold text-slate-600">
               <tr><th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Type</th><th className="px-4 py-2.5">Reference</th><th className="px-4 py-2.5 text-right">Amount (INR)</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {transactions.map((r) => (
+              {pageRows.map((r) => (
                 <tr key={r._id}>
                   <td data-card="title" className="px-4 py-2.5 text-gray-600">{dt(r.paidOn || r.dueDate)}</td>
                   <td data-th="Type" className="px-4 py-2.5">
@@ -813,6 +817,7 @@ export function ProfitSection({ queryId, onGoToPayments }) {
               ))}
             </tbody>
           </table>
+          )}</ClientPaged>
         </div>
       )}
     </div>

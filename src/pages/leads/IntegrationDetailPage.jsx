@@ -1,3 +1,4 @@
+import Pagination from '../../components/ui/Pagination.jsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -328,10 +329,7 @@ function LeadsTab({ it, canEdit }) {
       {meta.totalPages > 1 && (
         <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-[13px] text-slate-600">
           <span>Page {meta.page} of {meta.totalPages} · {meta.total} leads</span>
-          <div className="flex gap-2">
-            <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
-            <button type="button" className="btn-secondary" disabled={page >= meta.totalPages} onClick={() => setPage((p) => p + 1)}>Next</button>
-          </div>
+          <div className="[&>div]:mt-0"><Pagination page={meta.page} totalPages={meta.totalPages} onChange={setPage} /></div>
         </div>
       )}
     </div>

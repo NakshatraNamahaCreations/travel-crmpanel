@@ -46,13 +46,13 @@ const SORT_OPTIONS = [
 ];
 
 const STATUS_BADGE = {
-  new_query: 'bg-blue-50 text-blue-700',
-  in_progress: 'bg-amber-50 text-amber-700',
-  converted: 'bg-green-50 text-green-700',
-  on_trip: 'bg-purple-50 text-purple-700',
-  past: 'bg-gray-100 text-gray-600',
-  canceled: 'bg-red-50 text-red-700',
-  dropped: 'bg-red-50 text-red-700',
+  new_query: 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200',
+  in_progress: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200',
+  converted: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200',
+  on_trip: 'bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200',
+  past: 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200',
+  canceled: 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200',
+  dropped: 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200',
 };
 
 export default function TripsListPage() {
@@ -190,15 +190,15 @@ export default function TripsListPage() {
   );
 
   return (
-    <div className="flex flex-col lg:min-h-[calc(100vh-3.5rem)] lg:flex-row">
+    <div className="flex flex-col lg:min-h-[calc(100vh-4rem)] lg:flex-row">
       {/* Sidebar tabs */}
-      <aside className="w-full shrink-0 border-b border-gray-200 bg-white py-3 lg:w-48 lg:border-b-0 lg:border-r lg:py-4">
-        <h2 className="hidden px-4 pb-3 text-lg font-bold text-gray-900 lg:block">Trips</h2>
+      <aside className="w-full shrink-0 border-b border-slate-200/80 bg-white py-3 lg:w-56 lg:border-b-0 lg:border-r lg:py-5">
+        <h2 className="hidden px-5 pb-3 text-[19px] font-bold tracking-tight text-slate-900 lg:block">Trips</h2>
 
         {/* Mobile header — title, search, actions above the tab strip (Sembark order) */}
         <div className="space-y-3 px-3 pb-3 lg:hidden">
           <h2 className="text-xl font-bold text-gray-900">Trips</h2>
-          <div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2">
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
             <Search size={16} className="text-gray-400" />
             <input
               value={search}
@@ -224,7 +224,7 @@ export default function TripsListPage() {
           </div>
         </div>
 
-        <nav className="flex no-scrollbar overflow-x-auto lg:block">
+        <nav className="flex no-scrollbar overflow-x-auto lg:block lg:space-y-0.5 lg:px-3">
           {TABS.map((tab) => {
             const active = status === tab.value;
             const count = tab.value === 'all' ? statsQ.data?.all : counts[tab.value];
@@ -233,15 +233,15 @@ export default function TripsListPage() {
                 key={tab.value}
                 onClick={() => setParams({ status: tab.value })}
                 className={cn(
-                  'flex shrink-0 items-center justify-between gap-2 whitespace-nowrap px-4 py-2.5 text-sm lg:w-full',
+                  'flex shrink-0 items-center justify-between gap-2 whitespace-nowrap px-4 py-2.5 text-[13.5px] transition-colors lg:w-full lg:rounded-lg lg:px-3 lg:py-2',
                   active
-                    ? 'border-b-2 border-brand-600 font-semibold text-gray-900 lg:border-b-0 lg:border-l-2 lg:bg-brand-50'
-                    : 'text-gray-600 hover:bg-gray-50'
+                    ? 'border-b-2 border-brand-600 font-semibold text-brand-700 lg:border-b-0 lg:bg-brand-50'
+                    : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 )}
               >
                 <span>{tab.label}</span>
                 {count != null && count > 0 && (
-                  <span className={cn('rounded-full px-2 text-xs', active ? 'bg-brand-600 text-white' : 'bg-gray-100 text-gray-500')}>
+                  <span className={cn('min-w-[22px] rounded-full px-1.5 py-px text-center text-[11px] font-semibold tabular-nums', active ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500')}>
                     {count}
                   </span>
                 )}
@@ -252,9 +252,9 @@ export default function TripsListPage() {
       </aside>
 
       {/* Main */}
-      <section className="flex-1 bg-gray-50">
-        <div className="hidden items-center justify-end gap-3 border-b border-gray-200 bg-white px-4 py-3 sm:px-6 lg:flex">
-          <div className="flex flex-1 items-center gap-2 rounded-lg border border-gray-300 px-3 py-2">
+      <section className="min-w-0 flex-1">
+        <div className="hidden items-center justify-end gap-3 border-b border-slate-200/80 bg-white px-4 py-3 sm:px-6 lg:flex">
+          <div className="flex flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 transition focus-within:border-brand-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-brand-100">
             <Search size={16} className="text-gray-400" />
             <input
               value={search}
@@ -416,7 +416,7 @@ export default function TripsListPage() {
             {/* Desktop table */}
             <div className="card card-flush hidden overflow-x-auto md:block">
               <table className="w-full min-w-[720px] text-sm">
-                <thead className="bg-slate-100 text-left text-xs font-semibold tracking-normal text-slate-600">
+                <thead className="border-b border-slate-200 bg-slate-50/80 text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Id</th>
                     <th className="px-4 py-3">Guest</th>
@@ -429,9 +429,9 @@ export default function TripsListPage() {
                     <th className="w-10 px-2 py-3"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-slate-100">
                   {items.map((q) => (
-                    <tr key={q._id} className="hover:bg-gray-50">
+                    <tr key={q._id} className="transition-colors hover:bg-brand-50/40">
                       <td className="px-4 py-3">
                         <Link to={`/trips/${q._id}`} className="font-semibold text-brand-600 hover:underline">
                           {tripNo(q.queryNumber)}
@@ -460,7 +460,7 @@ export default function TripsListPage() {
                       </td>
                       <td className="px-4 py-3 text-gray-600">{q.owner?.name || '—'}</td>
                       <td className="px-4 py-3">
-                        <span className={cn('whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium', STATUS_BADGE[q.status])}>
+                        <span className={cn('whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS_BADGE[q.status])}>
                           {TABS.find((t) => t.value === q.status)?.label || q.status}
                         </span>
                       </td>

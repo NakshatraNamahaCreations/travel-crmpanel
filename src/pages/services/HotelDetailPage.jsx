@@ -1,3 +1,4 @@
+import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -127,6 +128,7 @@ function BookingsTab({ id }) {
 
   return (
     <div className="rt-wrap mt-6 overflow-x-auto">
+      <ClientPaged rows={bookings}>{(pageRows) => (
       <table className="rt w-full text-sm">
         <thead>
           <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-400">
@@ -139,7 +141,7 @@ function BookingsTab({ id }) {
           </tr>
         </thead>
         <tbody>
-          {bookings.map((b) => (
+          {pageRows.map((b) => (
             <tr key={b._id} className="border-b border-gray-100 last:border-0">
               <td data-card="title" className="py-3 pr-4">
                 <Link to={`/bookings/${b._id}`} className="font-medium text-brand-700 hover:underline">
@@ -177,6 +179,7 @@ function BookingsTab({ id }) {
           ))}
         </tbody>
       </table>
+      )}</ClientPaged>
     </div>
   );
 }

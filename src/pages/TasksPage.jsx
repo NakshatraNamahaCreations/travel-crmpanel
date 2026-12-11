@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import Pagination from '../components/ui/Pagination.jsx';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, SlidersHorizontal, RefreshCw, Info, MoreVertical, Check, X, Phone } from 'lucide-react';
 import { format } from 'date-fns';
@@ -52,9 +53,11 @@ export default function TasksPage() {
     return p;
   };
 
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [tab, debounced, applied]);
   const { data, isLoading } = useQuery({
-    queryKey: ['tasks', tab, debounced, applied],
-    queryFn: () => tasksApi.list({ tab, search: debounced, limit: 30, ...filterParams() }),
+    queryKey: ['tasks', tab, debounced, applied, page],
+    queryFn: () => tasksApi.list({ tab, search: debounced, page, limit: 20, ...filterParams() }),
   });
   const items = data?.data || [];
   const refresh = () => qc.invalidateQueries({ queryKey: ['tasks'] });
@@ -73,7 +76,7 @@ export default function TasksPage() {
   };
 
   return (
-    <div className="flex flex-col lg:min-h-[calc(100vh-3.5rem)] lg:flex-row">
+    <div className="flex flex-col lg:min-h-[calc(100vh-4rem)] lg:flex-row">
       <aside className="w-full shrink-0 border-b border-gray-200 bg-white py-3 lg:w-44 lg:border-b-0 lg:border-r lg:py-4">
         <h2 className="hidden px-4 pb-3 text-base font-bold text-gray-900 lg:block">All Tasks</h2>
         <nav className="flex no-scrollbar overflow-x-auto lg:block">
@@ -152,6 +155,7 @@ export default function TasksPage() {
                   ))}
                 </tbody>
               </table>
+              <div className="pb-4"><Pagination page={data?.meta?.page || 1} totalPages={data?.meta?.totalPages || 1} onChange={setPage} /></div>
             </div>
           )}
         </div>

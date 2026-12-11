@@ -1,3 +1,4 @@
+import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
@@ -72,7 +73,7 @@ export default function LeadSourcesPage() {
 
   const recentQuery = useQuery({
     queryKey: ['lead-recent', days, credit, channel],
-    queryFn: () => leadReportApi.recent({ days, credit, channel: channel || undefined, limit: 25 }),
+    queryFn: () => leadReportApi.recent({ days, credit, channel: channel || undefined, limit: 200 }),
   });
 
   const report = reportQuery.data;
@@ -301,6 +302,7 @@ export default function LeadSourcesPage() {
           )}
         </div>
 
+        <ClientPaged rows={recentQuery.data?.items || []}>{(pageRows) => (
         <table className="rt w-full border-collapse text-[12.5px]">
           <thead>
             <tr className="border-y border-slate-200 bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
@@ -329,7 +331,7 @@ export default function LeadSourcesPage() {
                   : 'No leads in this period yet.'}
               </td></tr>
             )}
-            {recentQuery.data?.items.map((l) => (
+            {pageRows.map((l) => (
               <tr
                 key={l._id}
                 onClick={() => setOpenLead(l._id)}
@@ -371,6 +373,7 @@ export default function LeadSourcesPage() {
             ))}
           </tbody>
         </table>
+        )}</ClientPaged>
 
         {recentQuery.data?.truncated && (
           <p className="px-4 py-2.5 text-[12px] text-slate-500">

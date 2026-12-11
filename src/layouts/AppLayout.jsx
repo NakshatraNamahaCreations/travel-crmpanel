@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
 import { X, AlertTriangle, Lock } from 'lucide-react';
 import TopNav from '../components/TopNav.jsx';
+import Sidebar, { DesktopHeader } from '../components/Sidebar.jsx';
 import { useAuth } from '../store/AuthContext.jsx';
 import { moduleForPath, moduleLabel } from '../config/modules.js';
 import { pageForPath } from '../lib/permissions.js';
@@ -165,15 +166,20 @@ function useCompanyIdentity() {
 export default function AppLayout() {
   useCompanyIdentity();
   return (
-    <div className="flex min-h-screen flex-col bg-surface print:block print:min-h-0 print:bg-white">
-      {/* App chrome is never printed — only the page content (invoices, quotations…) */}
-      <div className="contents print:hidden">
-        <TopNav />
-        <SubscriptionBanner />
+    <div className="flex min-h-screen bg-surface print:block print:min-h-0 print:bg-white">
+      {/* Dark menu on the left (computer screens); phones get the top bar instead */}
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col print:block">
+        {/* App chrome is never printed — only the page content (invoices, quotations…) */}
+        <div className="contents print:hidden">
+          <TopNav />
+          <DesktopHeader />
+          <SubscriptionBanner />
+        </div>
+        <main className="min-w-0 flex-1">
+          <GatedOutlet />
+        </main>
       </div>
-      <main className="min-w-0 flex-1">
-        <GatedOutlet />
-      </main>
     </div>
   );
 }

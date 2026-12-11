@@ -4,18 +4,29 @@ export default {
   theme: {
     extend: {
       colors: {
-        // HarborOne Travel blue — primary brand
+        // Luxury navy — primary brand (buttons, links, active states)
         brand: {
-          50: '#eef4ff',
-          100: '#d8e6ff',
-          200: '#b6d0ff',
-          300: '#85b1ff',
-          400: '#5089fb',
-          500: '#2a6ef0',
-          600: '#1566d6',
-          700: '#0f51ad',
-          800: '#123f87',
-          900: '#15366d',
+          50: '#eff3f9',
+          100: '#dce4f1',
+          200: '#b9c8e2',
+          300: '#8aa2cb',
+          400: '#5878ad',
+          500: '#33558f',
+          600: '#1e3f73',
+          700: '#17325d',
+          800: '#11264a',
+          900: '#0b1a33',
+        },
+        // Gold — highlights, active markers, premium accents
+        gold: {
+          50: '#fbf7ec',
+          100: '#f6ecd0',
+          200: '#ecd8a1',
+          300: '#e0c06b',
+          400: '#d4aa48',
+          500: '#c29434',
+          600: '#a57a27',
+          700: '#845f20',
         },
         // Deep brand-blue "ink" for the app shell / dark surfaces
         ink: {
@@ -35,13 +46,14 @@ export default {
         },
         // Cool neutral surface
         surface: {
-          DEFAULT: '#f8fafc',
+          DEFAULT: '#f6f5f1',
           card: '#ffffff',
         },
         line: '#e2e8f0',
       },
       fontFamily: {
         sans: ['Plus Jakarta Sans', 'system-ui', 'Segoe UI', 'sans-serif'],
+        display: ['Playfair Display', 'Georgia', 'serif'],
       },
       fontSize: {
         // Compact, refined scale tuned for Plus Jakarta Sans' larger x-height.
@@ -61,11 +73,11 @@ export default {
       },
       boxShadow: {
         xs: '0 1px 2px rgba(8,36,32,.05)',
-        soft: '0 1px 2px rgba(8,36,32,.04), 0 2px 6px -1px rgba(8,36,32,.05)',
-        md: '0 4px 12px -2px rgba(8,36,32,.08), 0 2px 6px -2px rgba(8,36,32,.06)',
+        soft: '0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.03)',
+        md: '0 6px 16px -4px rgba(16,24,40,.08), 0 2px 6px -2px rgba(16,24,40,.05)',
         lg: '0 12px 28px -8px rgba(8,36,32,.16), 0 4px 10px -4px rgba(8,36,32,.08)',
         xl: '0 24px 48px -12px rgba(8,36,32,.22)',
-        glow: '0 8px 24px -8px rgba(21,102,214,.40)',
+        glow: '0 8px 24px -8px rgba(30,63,115,.40)',
       },
       borderRadius: {
         lg: '0.625rem',
@@ -73,8 +85,9 @@ export default {
         '2xl': '1.15rem',
       },
       backgroundImage: {
-        ocean: 'linear-gradient(135deg, #0f51ad 0%, #1566d6 55%, #2a7ef0 100%)',
-        'ocean-soft': 'linear-gradient(135deg, #eef4ff 0%, #ffffff 60%)',
+        ocean: 'linear-gradient(135deg, #0b1a33 0%, #17325d 55%, #1e3f73 100%)',
+        'ocean-soft': 'linear-gradient(135deg, #eff3f9 0%, #ffffff 60%)',
+        gold: 'linear-gradient(135deg, #e6c674 0%, #c29434 55%, #a57a27 100%)',
       },
       keyframes: {
         'scale-in': {

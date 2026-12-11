@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Pagination from '../../components/ui/Pagination.jsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, RefreshCw, Briefcase } from 'lucide-react';
 import { accountsApi } from '../../api/accounts.js';
@@ -26,9 +27,11 @@ export default function AccountsPage() {
   const [showTxn, setShowTxn] = useState(false);
   const debounced = useDebounced(search);
 
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [tab, debounced]);
   const { data, isLoading } = useQuery({
-    queryKey: ['accounts', tab, debounced],
-    queryFn: () => accountsApi.list({ kind: tab, search: debounced, limit: 50 }),
+    queryKey: ['accounts', tab, debounced, page],
+    queryFn: () => accountsApi.list({ kind: tab, search: debounced, page, limit: 20 }),
   });
   const items = data?.data || [];
   const refresh = () => qc.invalidateQueries({ queryKey: ['accounts'] });
@@ -98,6 +101,7 @@ export default function AccountsPage() {
                 ))}
               </tbody>
             </table>
+            <div className="pb-4"><Pagination page={data?.meta?.page || 1} totalPages={data?.meta?.totalPages || 1} onChange={setPage} /></div>
           </div>
         </div>
       </div>

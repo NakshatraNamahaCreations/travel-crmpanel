@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import Pagination, { useClientPage } from '../../components/ui/Pagination.jsx';
 import { ChevronLeft, ChevronRight, Download, RefreshCw } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, addMonths } from 'date-fns';
 import { reportsApi } from '../../api/reports.js';
@@ -18,6 +19,7 @@ export default function TripCheckInOutReportPage() {
     queryFn: () => reportsApi.tripCheckInOut({ direction, after: after.toISOString(), before: before.toISOString() }),
   });
   const items = data?.items || [];
+  const pg = useClientPage(items, 20, `${direction}|${after}|${before}`);
   const totals = data?.totals || { packages: 0, bookings: 0 };
 
   const downloadCsv = () => {
@@ -87,7 +89,7 @@ export default function TripCheckInOutReportPage() {
                   <tr><td colSpan={9} className="py-12 text-center text-slate-400">Loading…</td></tr>
                 ) : !items.length ? (
                   <tr><td colSpan={9} className="py-12 text-center text-slate-400">No trips in this period.</td></tr>
-                ) : items.map((r) => (
+                ) : pg.pageRows.map((r) => (
                   <tr key={r._id} className="hover:bg-slate-50">
                     <td data-card="title" className="px-4 py-3"><Link to={`/bookings/${r._id}`} className="font-medium text-brand-700 hover:underline">{r.bookingNumber}</Link></td>
                     <td data-th="Guest" className="px-4 py-3 text-slate-700">{r.guest?.name || '—'}</td>
@@ -102,6 +104,7 @@ export default function TripCheckInOutReportPage() {
                 ))}
               </tbody>
             </table>
+            <div className="pb-4"><Pagination page={pg.page} totalPages={pg.totalPages} onChange={pg.setPage} /></div>
           </div>
         </div>
       </div>

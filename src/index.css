@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -18,6 +18,17 @@
   }
   p {
     @apply leading-prose;
+  }
+  /* Page titles use the elegant display serif — the signature of the luxury look. */
+  h1 {
+    font-family: 'Playfair Display', Georgia, serif;
+    letter-spacing: -0.01em;
+    font-variant-numeric: lining-nums;
+  }
+  /* Badges and chips inside a title keep the normal font. */
+  h1 [class*='rounded'], h1 button, h1 input, h1 select {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: normal;
   }
   .tabular-nums {
     font-variant-numeric: tabular-nums;
@@ -42,25 +53,28 @@
     @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold tracking-tight transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 hover:shadow-md active:scale-[.98];
+    @apply btn bg-brand-600 text-white shadow-sm shadow-brand-600/25 hover:bg-brand-700 hover:shadow-md hover:shadow-brand-600/25 active:scale-[.98];
   }
   .btn-secondary {
-    @apply btn border border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50 active:scale-[.98];
+    @apply btn border border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[.98];
+  }
+  .btn-gold {
+    @apply btn bg-gold text-white shadow-sm shadow-gold-600/30 hover:brightness-105 hover:shadow-md hover:shadow-gold-600/30 active:scale-[.98];
   }
   .btn-ghost {
     @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-800;
   }
   .input {
-    @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-800 shadow-xs outline-none transition-all duration-100 placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-200/70;
+    @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-800 shadow-xs outline-none transition-all duration-100 placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-500 focus:ring-4 focus:ring-brand-100;
   }
   .label {
-    @apply mb-1.5 block text-[13px] font-bold text-slate-900;
+    @apply mb-1.5 block text-[13px] font-semibold text-slate-700;
   }
   .label-optional {
     @apply font-medium normal-case tracking-normal text-slate-400;
   }
   .card {
-    @apply rounded-xl border border-slate-200/70 bg-white p-4 shadow-soft;
+    @apply rounded-2xl border border-slate-200/70 bg-white p-4 shadow-soft;
   }
   .card-compact {
     @apply p-4;
@@ -72,25 +86,25 @@
     @apply cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md;
   }
   .pill {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset;
   }
   .pill-neutral {
-    @apply pill bg-slate-100 text-slate-700;
+    @apply pill bg-slate-50 text-slate-700 ring-slate-200;
   }
   .pill-brand {
-    @apply pill bg-brand-50 text-brand-700;
+    @apply pill bg-brand-50 text-brand-700 ring-brand-200;
   }
   .pill-success {
-    @apply pill bg-emerald-100 text-emerald-700;
+    @apply pill bg-emerald-50 text-emerald-700 ring-emerald-200;
   }
   .pill-warning {
-    @apply pill bg-amber-100 text-amber-700;
+    @apply pill bg-amber-50 text-amber-700 ring-amber-200;
   }
   .pill-error {
-    @apply pill bg-red-100 text-red-700;
+    @apply pill bg-red-50 text-red-700 ring-red-200;
   }
   .pill-info {
-    @apply pill bg-blue-100 text-blue-700;
+    @apply pill bg-blue-50 text-blue-700 ring-blue-200;
   }
   .surface-bar {
     @apply border-b border-slate-200/70 bg-white/70 backdrop-blur;
@@ -242,4 +256,44 @@
 @container (min-width: 980px) {
   .hotel-split { grid-template-columns: minmax(0, 1fr) 330px; }
   .hotel-split > .hotel-left { border-right: 1px solid rgb(241 245 249); padding-right: 1.25rem; }
+}
+
+/* --- Desktop table look --------------------------------------------------
+   One quiet header style for every list table (`rt`) on computer screens:
+   small uppercase grey labels on a light band, so pages read as one product. */
+@media (min-width: 768px) {
+  table.rt > thead {
+    background: #f8fafc !important;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  table.rt > thead th {
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b !important;
+    white-space: nowrap;
+  }
+  table.rt > tbody > tr { transition: background-color 0.12s; }
+  table.rt > tbody > tr:hover { background-color: rgb(248 250 252 / 0.9); }
+}
+
+/* --- Luxury navy banners --------------------------------------------------
+   Buttons a page puts inside its navy banner: the main one turns gold, the
+   others become see-through glass so they read on the dark photo. */
+.lux-banner .btn-primary {
+  background-image: linear-gradient(135deg, #e6c674 0%, #c29434 55%, #a57a27 100%);
+  background-color: #c29434;
+  color: #fff;
+  box-shadow: 0 4px 14px -4px rgba(165, 122, 39, 0.55);
+}
+.lux-banner .btn-primary:hover { filter: brightness(1.06); }
+.lux-banner .btn-secondary {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.lux-banner .btn-secondary:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #fff;
 }

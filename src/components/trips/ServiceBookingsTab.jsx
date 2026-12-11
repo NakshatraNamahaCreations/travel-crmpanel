@@ -1,3 +1,4 @@
+import { ClientPaged } from '../ui/Pagination.jsx';
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Hotel, Bus, Pencil, Trash2, Sparkles, User, Share2, Mail, MessageCircle, Copy, Send, Plus, Flag, FileText } from 'lucide-react';
@@ -541,6 +542,7 @@ export default function ServiceBookingsTab({ queryId, quote, startDate, guest, q
           />
         ) : (
           <div className="rt-wrap card card-flush overflow-x-auto">
+            <ClientPaged rows={markRepeatStays(rows)}>{(pageRows) => (
             <table className="rt w-full text-sm">
               <thead className="bg-slate-100 text-left text-xs font-semibold text-slate-600">
                 <tr>
@@ -552,7 +554,7 @@ export default function ServiceBookingsTab({ queryId, quote, startDate, guest, q
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {markRepeatStays(rows).map(({ row: r, isRepeat }) => (
+                {pageRows.map(({ row: r, isRepeat }) => (
                   <tr key={r._id} className="align-top">
                     <td data-card="title" className="px-4 py-3">
                       <div className="flex items-start justify-between gap-2">
@@ -617,6 +619,7 @@ export default function ServiceBookingsTab({ queryId, quote, startDate, guest, q
                 ))}
               </tbody>
             </table>
+            )}</ClientPaged>
           </div>
         )}
       </div>

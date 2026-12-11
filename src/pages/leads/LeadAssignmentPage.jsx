@@ -1,3 +1,4 @@
+import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -59,7 +60,7 @@ export default function LeadAssignmentPage() {
   const rulesQuery = useQuery({ queryKey: ['lead-assignment', 'rules'], queryFn: assignmentApi.rules });
   const metaQuery = useQuery({ queryKey: ['lead-assignment', 'meta'], queryFn: assignmentApi.meta });
   const teamQuery = useQuery({ queryKey: ['lead-assignment', 'team'], queryFn: assignmentApi.team });
-  const logQuery = useQuery({ queryKey: ['lead-assignment', 'log'], queryFn: () => assignmentApi.log({ limit: 30 }) });
+  const logQuery = useQuery({ queryKey: ['lead-assignment', 'log'], queryFn: () => assignmentApi.log({ limit: 200 }) });
 
   const settings = settingsQuery.data;
   const rules = rulesQuery.data || [];
@@ -687,6 +688,7 @@ export default function LeadAssignmentPage() {
           </button>
         </div>
 
+        <ClientPaged rows={logQuery.data?.items || []}>{(pageRows) => (
         <table className="rt w-full border-collapse text-[12.5px]">
           <thead>
             <tr className="border-y border-slate-200 bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
@@ -705,7 +707,7 @@ export default function LeadAssignmentPage() {
                 Nothing routed yet. Once automatic assignment is on, every decision lands here.
               </td></tr>
             )}
-            {logQuery.data?.items.map((l) => (
+            {pageRows.map((l) => (
               <tr key={l._id} className="border-b border-slate-100 last:border-0">
                 <td data-th="When" className="px-4 py-2.5 text-slate-500">
                   {new Date(l.at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}
@@ -738,6 +740,7 @@ export default function LeadAssignmentPage() {
             ))}
           </tbody>
         </table>
+        )}</ClientPaged>
       </div>
     </div>
   );

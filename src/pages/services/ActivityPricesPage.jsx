@@ -7,6 +7,7 @@ import { activityPricesApi, activitiesApi } from '../../api/services.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import ServiceShell from '../../components/services/ServiceShell.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Pagination, { rangeOf } from '../../components/ui/Pagination.jsx';
 import FilterDrawer, { countFilters } from '../../components/ui/FilterDrawer.jsx';
 
 const EMPTY_FILTERS = { activitySel: null, config: '', activeOn: '' };
@@ -51,10 +52,12 @@ export default function ActivityPricesPage() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const debounced = useDebounced(search);
   const qc = useQueryClient();
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [debounced, activity, filters]);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['activity-prices', debounced, activity, filters],
-    queryFn: () => activityPricesApi.list({ search: debounced, activity, limit: 50, ...filterParams(filters) }),
+    queryKey: ['activity-prices', debounced, activity, filters, page],
+    queryFn: () => activityPricesApi.list({ search: debounced, activity, page, limit: 20, ...filterParams(filters) }),
   });
 
   const fmt = (n) => new Intl.NumberFormat('en-IN').format(n);
@@ -71,7 +74,7 @@ export default function ActivityPricesPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['activity-prices'] });
 
   return (
-    <ServiceShell title="Travel Activity Prices" search={search} onSearch={setSearch} total={data?.meta?.total} onRefresh={refresh}
+    <ServiceShell title="Travel Activity Prices" search={search} onSearch={setSearch} total={data?.meta?.total} {...rangeOf(data?.meta)} onRefresh={refresh}
       onFilterClick={() => setShowFilters(true)} filterCount={countFilters(filters)}
       actions={
         <>
@@ -80,6 +83,7 @@ export default function ActivityPricesPage() {
         </>
       }>
       <DataTable columns={columns} rows={data?.data || []} loading={isLoading} emptyLabel="No activity prices yet." />
+      <Pagination page={data?.meta?.page || 1} totalPages={data?.meta?.totalPages || 1} onChange={setPage} />
       <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} fields={FILTER_FIELDS} initial={filters} empty={EMPTY_FILTERS} onApply={setFilters} />
     </ServiceShell>
   );

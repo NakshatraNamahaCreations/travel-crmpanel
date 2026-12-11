@@ -1,10 +1,11 @@
 import { openDocument } from '../../lib/pdfFallback.js';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format, formatDistanceToNow } from 'date-fns';
 import { RefreshCw, Download, Phone, FileText, MessageSquarePlus, Check, Copy, Pencil } from 'lucide-react';
 import toast from 'react-hot-toast';
+import Pagination from '../../components/ui/Pagination.jsx';
 import { installmentsApi } from '../../api/installments.js';
 import { useAuth } from '../../store/AuthContext.jsx';
 import { useDebounced } from '../../hooks/useDebounced.js';
@@ -75,7 +76,7 @@ function LogPaymentModal({ inst, direction, onClose, onSaved, edit = false }) {
 
   const { data: schedule } = useQuery({
     queryKey: ['inst-schedule', inst.booking, direction],
-    queryFn: () => installmentsApi.list({ direction, booking: inst.booking, filter: 'all' }),
+    queryFn: () => installmentsApi.list({ direction, booking: inst.booking, filter: 'all', limit: 100 }),
     enabled: !!inst.booking,
   });
   const rows = schedule?.data?.length ? schedule.data : [inst];
@@ -167,7 +168,7 @@ function InstalmentDetailsModal({ inst, direction, onClose, onLogPayment, onEdit
   // Position of this instalment within its booking's schedule → "1st Instalment".
   const { data: schedule } = useQuery({
     queryKey: ['inst-schedule', inst.booking, direction],
-    queryFn: () => installmentsApi.list({ direction, booking: inst.booking, filter: 'all' }),
+    queryFn: () => installmentsApi.list({ direction, booking: inst.booking, filter: 'all', limit: 100 }),
     enabled: !!inst.booking,
   });
   const rows = (schedule?.data?.length ? schedule.data : [inst])
@@ -345,9 +346,11 @@ export default function PaymentsLedgerPage({ direction }) {
 
   const title = direction === 'incoming' ? 'Incoming Payments' : 'Outgoing Payments';
 
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [direction, filter, debounced]);
   const { data, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ['installments', direction, filter, debounced],
-    queryFn: () => installmentsApi.list({ direction, filter, search: debounced }),
+    queryKey: ['installments', direction, filter, debounced, page],
+    queryFn: () => installmentsApi.list({ direction, filter, search: debounced, page, limit: 20 }),
   });
   const { data: counts } = useQuery({
     queryKey: ['installments-summary', direction],
@@ -414,7 +417,7 @@ export default function PaymentsLedgerPage({ direction }) {
         <div className="flex-1 p-5">
           <div className="mb-2 flex items-center justify-between">
             <span className="flex items-center gap-2 text-sm text-slate-500">
-              Showing {items.length} {items.length === 1 ? 'Item' : 'Items'}
+              Showing {data?.meta?.total ?? items.length} {(data?.meta?.total ?? items.length) === 1 ? 'Item' : 'Items'}
               <button onClick={() => refetch()} className="text-slate-400 hover:text-slate-700"><RefreshCw size={14} className={cn(isFetching && 'animate-spin')} /></button>
             </span>
             <button onClick={exportCsv} disabled={!items.length} className="btn-secondary text-sm"><Download size={15} /> Download</button>
@@ -469,6 +472,7 @@ export default function PaymentsLedgerPage({ direction }) {
                 ))}
               </tbody>
             </table>
+            <div className="pb-4"><Pagination page={data?.meta?.page || 1} totalPages={data?.meta?.totalPages || 1} onChange={setPage} /></div>
           </div>
         </div>
       </div>

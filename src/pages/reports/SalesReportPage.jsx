@@ -1,3 +1,4 @@
+import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -326,6 +327,7 @@ export default function SalesReportPage() {
 
       <div className="card card-flush overflow-x-auto rt-wrap">
         {isTrips ? (
+          <ClientPaged rows={items}>{(pageRows) => (
           <table className="rt w-full text-sm">
             <thead className="bg-slate-100 text-left text-xs font-semibold tracking-normal text-slate-600">
               <tr>
@@ -340,7 +342,7 @@ export default function SalesReportPage() {
               ) : items.length === 0 ? (
                 <tr><td colSpan={8} className="py-12 text-center text-gray-400">No results for this period.</td></tr>
               ) : (
-                items.map((i) => (
+                pageRows.map((i) => (
                   <tr key={i._id} className="hover:bg-gray-50">
                     <td data-th="Id" className="px-4 py-3"><Link to={`/trips/${i._id}`} className="font-semibold text-brand-600 hover:underline">{tripNo(i.queryNumber)}</Link></td>
                     <td data-card="title" className="px-4 py-3">
@@ -366,7 +368,9 @@ export default function SalesReportPage() {
               )}
             </tbody>
           </table>
+          )}</ClientPaged>
         ) : (
+          <ClientPaged rows={rows}>{(pageRows) => (
           <table className="rt w-full text-sm">
             <thead className="bg-slate-100 text-left text-xs font-semibold tracking-normal text-slate-600">
               <tr>
@@ -383,7 +387,7 @@ export default function SalesReportPage() {
               ) : rows.length === 0 ? (
                 <tr><td colSpan={COLS.length + 2} className="py-12 text-center text-gray-400">No sales data for this period.</td></tr>
               ) : (
-                rows.map((r, idx) => {
+                pageRows.map((r, idx) => {
                   const isTop = topId && String(r._id) === topId;
                   return (
                     <tr key={r._id || 'none'} className={cn('hover:bg-gray-50', isTop && 'bg-amber-50/40')}>
@@ -430,6 +434,7 @@ export default function SalesReportPage() {
               </tfoot>
             )}
           </table>
+          )}</ClientPaged>
         )}
       </div>
 

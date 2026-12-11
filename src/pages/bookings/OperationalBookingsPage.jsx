@@ -1,3 +1,4 @@
+import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -57,6 +58,7 @@ export default function OperationalBookingsPage() {
           <div className="py-16 text-center text-slate-400">Loading…</div>
         ) : view === 'list' ? (
           <div className="card card-flush overflow-x-auto rt-wrap">
+            <ClientPaged rows={[...schedules].sort((a, b) => new Date(a.date) - new Date(b.date))}>{(pageRows) => (
             <table className="rt w-full text-sm">
               <thead className="bg-slate-100 text-left text-xs font-semibold text-slate-600">
                 <tr>
@@ -69,7 +71,7 @@ export default function OperationalBookingsPage() {
               <tbody className="divide-y divide-slate-100">
                 {!schedules.length ? (
                   <tr><td colSpan={4} className="py-12 text-center text-slate-400">No operational services this week.</td></tr>
-                ) : [...schedules].sort((a, b) => new Date(a.date) - new Date(b.date)).map((s, i) => (
+                ) : pageRows.map((s, i) => (
                   <tr key={i} className="hover:bg-slate-50">
                     <td data-th="Day" className="px-4 py-3 font-medium text-slate-800">{format(new Date(s.date), 'EEE, d MMM')}</td>
                     <td data-card="title" className="px-4 py-3">
@@ -82,6 +84,7 @@ export default function OperationalBookingsPage() {
                 ))}
               </tbody>
             </table>
+            )}</ClientPaged>
           </div>
         ) : (
           <div className="-mx-1 flex gap-2 no-scrollbar overflow-x-auto px-1 pb-2 lg:mx-0 lg:grid lg:grid-cols-7 lg:overflow-visible lg:px-0">

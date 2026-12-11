@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import Pagination, { useClientPage } from '../../components/ui/Pagination.jsx';
 import {
   Check, Copy, Link2, Megaphone, Save, Trash2, Wallet,
 } from 'lucide-react';
@@ -142,6 +143,7 @@ export default function TrackingLinksPage() {
     if (Array.isArray(d)) return d;
     return d?.items || [];
   }, [linksQ.data]);
+  const pg = useClientPage(links, 20);
 
   const preview = previewQ.data || null;
   const params = preview?.params || [];
@@ -466,7 +468,7 @@ export default function TrackingLinksPage() {
                   </td>
                 </tr>
               ) : (
-                links.map((l) => (
+                pg.pageRows.map((l) => (
                   <tr key={l._id} className={cn('hover:bg-slate-50', l.isActive === false && 'opacity-60')}>
                     <td data-card="title" className="px-4 py-3">
                       <div className="font-medium text-slate-900">{l.label || '—'}</div>
@@ -525,6 +527,7 @@ export default function TrackingLinksPage() {
               )}
             </tbody>
           </table>
+          <div className="pb-4"><Pagination page={pg.page} totalPages={pg.totalPages} onChange={pg.setPage} /></div>
         </div>
       )}
 

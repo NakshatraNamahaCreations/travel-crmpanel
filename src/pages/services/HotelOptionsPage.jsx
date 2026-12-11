@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import Pagination, { useClientPage } from '../../components/ui/Pagination.jsx';
 import { ArrowLeft, Plus, Trash2, Search, RefreshCw, MoreVertical, X, Ban, RotateCcw } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -35,6 +36,7 @@ export default function HotelOptionsPage({ config }) {
     queryKey: ['option-usage', category, debounced, disabledOnly],
     queryFn: () => optionsApi.usage(category, debounced, disabledOnly),
   });
+  const pg = useClientPage(items, 20, `${category}|${debounced}|${disabledOnly}`);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['option-usage', category] });
 
@@ -111,7 +113,7 @@ export default function HotelOptionsPage({ config }) {
               <tr><td colSpan={5} className="py-12 text-center text-slate-400">Loading…</td></tr>
             ) : items.length === 0 ? (
               <tr><td colSpan={5} className="py-12 text-center text-slate-400">No items yet.</td></tr>
-            ) : items.map((o) => (
+            ) : pg.pageRows.map((o) => (
               <tr key={o._id} className={cn('hover:bg-slate-50', o.isActive === false && 'opacity-60')}>
                 <td data-card="title" className="px-4 py-3 font-medium text-brand-700">
                   {config.cabBuilder
@@ -140,6 +142,7 @@ export default function HotelOptionsPage({ config }) {
             ))}
           </tbody>
         </table>
+        <div className="pb-4"><Pagination page={pg.page} totalPages={pg.totalPages} onChange={pg.setPage} /></div>
       </div>
 
       {showAdd && (config.preferenceBuilder ? (

@@ -1,5 +1,6 @@
 import { Info } from 'lucide-react';
 import { cn } from '../../lib/cn.js';
+import { ClientPaged } from './Pagination.jsx';
 
 /**
  * Lightweight table.
@@ -15,12 +16,19 @@ export default function DataTable({
   columns, rows, rowKey, loading, emptyLabel = 'No results found.',
   selectable = false, selectedIds = [], onToggleRow, onToggleAll,
 }) {
-  if (loading) return <div className="py-16 text-center text-gray-400">Loading…</div>;
+  if (loading)
+    return (
+      <div className="card card-flush flex items-center justify-center gap-2 py-16 text-[13px] text-slate-400">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-200 border-t-brand-500" /> Loading…
+      </div>
+    );
   if (!rows?.length)
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center text-gray-400">
-        <Info size={36} className="mb-2 text-gray-300" />
-        {emptyLabel}
+      <div className="card card-flush flex flex-col items-center justify-center px-6 py-16 text-center">
+        <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
+          <Info size={22} className="text-slate-400" />
+        </span>
+        <p className="max-w-sm text-[13.5px] text-slate-500">{emptyLabel}</p>
       </div>
     );
 
@@ -34,9 +42,12 @@ export default function DataTable({
   const titleKey = columns.find((c) => c.header)?.key;
 
   return (
+    // Long lists the server sends whole get page buttons (20 rows a page); lists the
+    // page already pages on the server never exceed that, so they look the same.
+    <ClientPaged rows={rows}>{(pageRows) => (
     <div className="rt-wrap card card-flush overflow-x-auto">
       <table className="rt w-full text-sm">
-        <thead className="bg-slate-100 text-left text-xs font-semibold tracking-normal text-slate-600">
+        <thead className="border-b border-slate-200 bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           <tr>
             {selectable && (
               <th className="w-10 px-4 py-3.5">
@@ -49,18 +60,18 @@ export default function DataTable({
               </th>
             )}
             {columns.map((c) => (
-              <th key={c.key} className={cn('px-4 py-3.5', c.thClassName)}>
+              <th key={c.key} className={cn('whitespace-nowrap px-4 py-3', c.thClassName)}>
                 {c.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200">
-          {rows.map((row, i) => {
+        <tbody className="divide-y divide-slate-100 text-slate-700">
+          {pageRows.map((row, i) => {
             const id = keyOf(row, i);
             const isSel = selected.has(id);
             return (
-              <tr key={id} className={cn('hover:bg-brand-50/40', isSel ? 'bg-brand-50/60' : 'even:bg-slate-50/40')}>
+              <tr key={id} className={cn('transition-colors hover:bg-slate-50/80', isSel && 'bg-brand-50/60')}>
                 {selectable && (
                   <td className="px-4 py-3.5 align-top">
                     <input
@@ -90,5 +101,6 @@ export default function DataTable({
         </tbody>
       </table>
     </div>
+    )}</ClientPaged>
   );
 }

@@ -1,3 +1,4 @@
+import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -231,6 +232,7 @@ function OverduePanel({ companies, totals }) {
             {tab === 'overdue' ? 'No company is overdue right now.' : 'No renewals due in this period.'}
           </p>
         ) : (
+          <ClientPaged rows={list}>{(pageRows) => (
           <table className="rt w-full border-collapse text-[13px]">
             <thead>
               <tr className="border-b border-slate-200 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
@@ -245,7 +247,7 @@ function OverduePanel({ companies, totals }) {
               </tr>
             </thead>
             <tbody>
-              {list.map((c) => {
+              {pageRows.map((c) => {
                 const b = c.billing || {};
                 const late = b.daysOverdue || 0;
                 return (
@@ -290,6 +292,7 @@ function OverduePanel({ companies, totals }) {
               })}
             </tbody>
           </table>
+          )}</ClientPaged>
         )}
       </div>
     </div>
@@ -486,6 +489,7 @@ export default function OverviewPage() {
 
           {/* Client-wise table */}
           <div className="card card-flush overflow-x-auto rt-wrap">
+            <ClientPaged rows={rows}>{(pageRows) => (
             <table className="rt w-full border-collapse text-[13px]">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
@@ -519,7 +523,7 @@ export default function OverviewPage() {
                     </td>
                   </tr>
                 )}
-                {rows.map((c) => (
+                {pageRows.map((c) => (
                   <tr key={c._id} className="group border-b border-slate-100 last:border-0 md:hover:bg-slate-50/70">
                     <td data-card="title" className={`${cell} ${stickyCol} md:bg-white md:group-hover:bg-slate-50/70`}>
                       <Link to={`/owner/companies/${c._id}`} className="flex items-center gap-2.5 group/name">
@@ -578,6 +582,7 @@ export default function OverviewPage() {
                 </tfoot>
               )}
             </table>
+            )}</ClientPaged>
           </div>
 
           <p className="mt-2.5 text-[12px] text-slate-400">

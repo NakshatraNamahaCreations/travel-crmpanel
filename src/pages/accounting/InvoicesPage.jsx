@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { FileText } from 'lucide-react';
@@ -7,6 +7,7 @@ import { bookingsApi } from '../../api/bookings.js';
 import { useDebounced } from '../../hooks/useDebounced.js';
 import ServiceShell from '../../components/services/ServiceShell.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Pagination, { rangeOf } from '../../components/ui/Pagination.jsx';
 import { money } from '../../lib/pricing.js';
 import { cn } from '../../lib/cn.js';
 import FilterDrawer, { countFilters } from '../../components/ui/FilterDrawer.jsx';
@@ -26,10 +27,12 @@ export default function InvoicesPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const debounced = useDebounced(search);
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [debounced, filters]);
   const { data, isLoading } = useQuery({
-    queryKey: ['invoices', debounced, filters.createdAfter, filters.createdBefore],
+    queryKey: ['invoices', debounced, filters.createdAfter, filters.createdBefore, page],
     queryFn: () => bookingsApi.list({
-      search: debounced, status: 'all', limit: 50,
+      search: debounced, status: 'all', page, limit: 20,
       ...(filters.createdAfter ? { createdAfter: filters.createdAfter } : {}),
       ...(filters.createdBefore ? { createdBefore: filters.createdBefore } : {}),
     }),
@@ -54,9 +57,10 @@ export default function InvoicesPage() {
   ];
 
   return (
-    <ServiceShell title="Invoices (Proforma)" search={search} onSearch={setSearch} total={filters.payment ? rows.length : data?.meta?.total}
+    <ServiceShell title="Invoices (Proforma)" search={search} onSearch={setSearch} total={filters.payment ? rows.length : data?.meta?.total} {...(filters.payment ? {} : rangeOf(data?.meta))}
       onFilterClick={() => setShowFilters(true)} filterCount={countFilters(filters)}>
       <DataTable columns={columns} rows={rows} loading={isLoading} emptyLabel="No invoices yet — create a booking first." />
+      <Pagination page={data?.meta?.page || 1} totalPages={data?.meta?.totalPages || 1} onChange={setPage} />
       <FilterDrawer open={showFilters} onClose={() => setShowFilters(false)} fields={FILTER_FIELDS} initial={filters} empty={EMPTY_FILTERS} onApply={setFilters} />
     </ServiceShell>
   );

@@ -1,3 +1,4 @@
+import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -71,6 +72,7 @@ export default function PlansPage() {
       </div>
 
       <div className="card card-flush overflow-x-auto rt-wrap">
+        <ClientPaged rows={plans}>{(pageRows) => (
         <table className="rt w-full text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -87,7 +89,7 @@ export default function PlansPage() {
             {!isLoading && !plans.length && (
               <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">No plans yet — create one to start assigning subscriptions.</td></tr>
             )}
-            {plans.map((p) => (
+            {pageRows.map((p) => (
               <tr key={p._id} className="border-b border-slate-100 last:border-0">
                 <td data-card="title" className="px-4 py-3">
                   <p className="font-semibold text-slate-900">{p.name}</p>
@@ -138,6 +140,7 @@ export default function PlansPage() {
             ))}
           </tbody>
         </table>
+        )}</ClientPaged>
       </div>
 
       <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit Plan' : 'New Plan'}>

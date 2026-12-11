@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { teamsApi } from '../../api/settings.js';
 import ServiceShell from '../../components/services/ServiceShell.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
+import Pagination, { rangeOf } from '../../components/ui/Pagination.jsx';
 import Modal from '../../components/ui/Modal.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
 
@@ -31,7 +32,8 @@ export default function OrganizationPage() {
   const [editing, setEditing] = useState(null);
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const { data, isLoading } = useQuery({ queryKey: ['teams'], queryFn: () => teamsApi.list({ limit: 50 }) });
+  const [page, setPage] = useState(1);
+  const { data, isLoading } = useQuery({ queryKey: ['teams', page], queryFn: () => teamsApi.list({ page, limit: 20 }) });
 
   const delMut = useMutation({
     mutationFn: (id) => teamsApi.remove(id),
@@ -53,9 +55,10 @@ export default function OrganizationPage() {
   ];
 
   return (
-    <ServiceShell title="Organization — Sales Teams" showSearch={false} total={data?.meta?.total} onRefresh={refresh}
+    <ServiceShell title="Organization — Sales Teams" showSearch={false} total={data?.meta?.total} {...rangeOf(data?.meta)} onRefresh={refresh}
       actions={<button onClick={() => setEditing('new')} className="btn-primary"><Plus size={16} /> Add Team</button>}>
       <DataTable columns={columns} rows={data?.data || []} loading={isLoading} emptyLabel="No teams yet." />
+      <Pagination page={data?.meta?.page || 1} totalPages={data?.meta?.totalPages || 1} onChange={setPage} />
       <Modal open={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add Team' : 'Edit Team'}>
         {editing && <TeamForm existing={editing === 'new' ? null : editing} onSaved={() => { setEditing(null); refresh(); }} />}
       </Modal>

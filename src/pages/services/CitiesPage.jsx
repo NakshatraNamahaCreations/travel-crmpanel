@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Pagination from '../../components/ui/Pagination.jsx';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Plus, Pencil, Trash2, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -64,9 +65,11 @@ export default function CitiesPage() {
   const [editItem, setEditItem] = useState(null);
   const debounced = useDebounced(search);
 
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [debounced]);
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['cities', debounced],
-    queryFn: () => citiesApi.list({ search: debounced, limit: 100 }),
+    queryKey: ['cities', debounced, page],
+    queryFn: () => citiesApi.list({ search: debounced, page, limit: 20 }),
   });
   const items = data?.data || data?.items || [];
 
@@ -91,7 +94,7 @@ export default function CitiesPage() {
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search cities…" className="w-full text-sm outline-none" />
       </div>
 
-      <p className="mb-2 text-sm text-slate-500">Showing {items.length} item{items.length !== 1 ? 's' : ''}</p>
+      <p className="mb-2 text-sm text-slate-500">Showing {data?.meta?.total ?? items.length} item{(data?.meta?.total ?? items.length) !== 1 ? 's' : ''}</p>
 
       <div className="rt-wrap card card-flush overflow-x-auto">
         <table className="rt w-full text-sm">
@@ -125,6 +128,7 @@ export default function CitiesPage() {
             ))}
           </tbody>
         </table>
+        <div className="pb-4"><Pagination page={data?.meta?.page || 1} totalPages={data?.meta?.totalPages || 1} onChange={setPage} /></div>
       </div>
 
       {showAdd && <Modal open onClose={() => setShowAdd(false)} title="Add City"><CityForm onSaved={() => setShowAdd(false)} onClose={() => setShowAdd(false)} /></Modal>}

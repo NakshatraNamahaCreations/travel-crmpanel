@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import Pagination, { useClientPage } from '../../components/ui/Pagination.jsx';
 import { ArrowLeft, Download, RefreshCw, Search, Phone } from 'lucide-react';
 import { format } from 'date-fns';
 import { reportsApi } from '../../api/reports.js';
@@ -56,6 +57,7 @@ export default function OperationsReportPage() {
       return hay.toLowerCase().includes(t);
     });
   }, [data, search, cfg]);
+  const pg = useClientPage(items, 20, `${view}|${bucket}|${search}`);
 
   if (!cfg) {
     return (
@@ -128,7 +130,7 @@ export default function OperationsReportPage() {
                 <tr><td colSpan={5} className="py-12 text-center text-slate-400">Loading…</td></tr>
               ) : items.length === 0 ? (
                 <tr><td colSpan={5} className="py-12 text-center text-slate-400">No follow-ups for this period.</td></tr>
-              ) : items.map((i) => (
+              ) : pg.pageRows.map((i) => (
                 <tr key={i._id} className="hover:bg-slate-50">
                   <td data-th="Due" className="px-4 py-3 text-slate-600">{i.dueDate ? format(new Date(i.dueDate), 'd MMM, h:mm a') : '—'}</td>
                   <td data-card="title" className="px-4 py-3 font-medium text-slate-800">{i.body}</td>
@@ -157,7 +159,7 @@ export default function OperationsReportPage() {
                 <tr><td colSpan={9} className="py-12 text-center text-slate-400">Loading…</td></tr>
               ) : items.length === 0 ? (
                 <tr><td colSpan={9} className="py-12 text-center text-slate-400">No trips for this period.</td></tr>
-              ) : items.map((i) => (
+              ) : pg.pageRows.map((i) => (
                 <tr key={i._id} className="hover:bg-slate-50">
                   <td data-th="Id" className="px-4 py-3"><Link to={`/bookings/${i._id}`} className="font-semibold text-brand-600 hover:underline">{i.bookingNumber}</Link></td>
                   <td data-card="title" className="px-4 py-3">
@@ -180,6 +182,7 @@ export default function OperationsReportPage() {
             </tbody>
           </table>
         )}
+        <div className="pb-4"><Pagination page={pg.page} totalPages={pg.totalPages} onChange={pg.setPage} /></div>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { openDocument, saveDocument, tripRef } from '../../lib/pdfFallback.js';
 import LeadQualityToggle from '../../components/leads/LeadQualityToggle.jsx';
 import { useState, useRef, useEffect } from 'react';
@@ -260,7 +261,7 @@ const lostMut = useMutation({
           <div>
             <h1 className="flex flex-wrap items-center gap-2 text-lg font-bold text-gray-900">
               # {tripNo(q.queryNumber)} <span className="text-gray-300">•</span> {guestName} <span className="text-gray-300">•</span> <span className="font-semibold">{dests || '—'}</span>
-              <span className={cn('rounded px-2 py-0.5 text-xs font-medium', STATUS_BADGE[q.status])}>{ALL_LABEL[q.status] || q.status}</span>
+              <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ring-black/5', STATUS_BADGE[q.status])}>{ALL_LABEL[q.status] || q.status}</span>
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
               {/* The agency's own reference — what an agent reads out when the guest calls. */}
@@ -1691,7 +1692,7 @@ function PaymentsSection({ id, bookingId, totalAmount, query, quote }) {
       undoMut.mutate(r._id);
     }
   };
-  const { data, isLoading } = useQuery({ queryKey: ['inst', id], queryFn: () => installmentsApi.list({ query: id, direction: 'incoming' }) });
+  const { data, isLoading } = useQuery({ queryKey: ['inst', id], queryFn: () => installmentsApi.list({ query: id, direction: 'incoming', limit: 100 }) });
   const verifyMut = useMutation({
     mutationFn: (instId) => installmentsApi.verify(instId),
     onSuccess: () => { toast.success('Payment verified'); qc.invalidateQueries({ queryKey: ['inst', id] }); },
@@ -1809,6 +1810,7 @@ function PaymentsSection({ id, bookingId, totalAmount, query, quote }) {
           <div className="card p-8 text-center text-sm text-gray-400">No instalment schedule yet. It is generated when the booking is created.</div>
         ) : (
           <div className="rt-wrap card card-flush overflow-x-auto">
+            <ClientPaged rows={rows}>{(pageRows) => (
             <table className="rt w-full text-sm">
               <thead className="bg-slate-100 text-left text-xs font-semibold text-slate-600">
                 <tr>
@@ -1820,7 +1822,7 @@ function PaymentsSection({ id, bookingId, totalAmount, query, quote }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {rows.map((r) => (
+                {pageRows.map((r) => (
                   <tr key={r._id}>
                     <td data-card="title" className="px-4 py-3 text-base font-semibold text-gray-900">
                       {(r.amount || 0).toLocaleString('en-IN')}
@@ -1939,6 +1941,7 @@ function PaymentsSection({ id, bookingId, totalAmount, query, quote }) {
                 ))}
               </tbody>
             </table>
+            )}</ClientPaged>
           </div>
         )}
 

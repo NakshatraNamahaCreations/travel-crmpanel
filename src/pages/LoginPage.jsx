@@ -7,32 +7,12 @@ import { authApi } from '../api/auth.js';
 import { isOwnerArea } from '../api/client.js';
 import { recentLogins, rememberLogin, forgetLogin, rememberMePref, setRememberMePref } from '../lib/recentLogins.js';
 
+// Full-screen photos behind the sign-in page; each shows for 6 s with a slow zoom.
 const SLIDES = [
-  {
-    url: 'https://images.unsplash.com/photo-1586500036706-41963de24d8b?w=1400&q=90',
-    title: 'Bikini Beach',
-    subtitle: 'Ari Atoll, Maldives',
-  },
-  {
-    url: 'https://images.unsplash.com/photo-1544551763-77ef2d0cfc6c?w=1400&q=90',
-    title: 'Crystal Clear Waters',
-    subtitle: 'Baa Atoll, Maldives',
-  },
-  {
-    url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1400&q=90',
-    title: 'Tropical Paradise',
-    subtitle: 'Malé, Maldives',
-  },
-];
-
-/* Floating bubble positions (randomised but stable) */
-const BUBBLES = [
-  { w: 180, h: 180, left: '8%',  top: '15%', delay: '0s',   dur: '7s'  },
-  { w: 100, h: 100, left: '72%', top: '8%',  delay: '1.5s', dur: '9s'  },
-  { w: 60,  h: 60,  left: '55%', top: '55%', delay: '3s',   dur: '6s'  },
-  { w: 140, h: 140, left: '20%', top: '68%', delay: '0.8s', dur: '8s'  },
-  { w: 80,  h: 80,  left: '85%', top: '40%', delay: '2.2s', dur: '10s' },
-  { w: 50,  h: 50,  left: '40%', top: '25%', delay: '4s',   dur: '7s'  },
+  { url: 'https://images.unsplash.com/photo-1586500036706-41963de24d8b?w=1920&q=85', title: 'Bikini Beach', subtitle: 'Ari Atoll, Maldives' },
+  { url: 'https://images.unsplash.com/photo-1488085061387-422e29b40080?w=1920&q=85', title: 'Above the Clouds', subtitle: 'Sunset flights worldwide' },
+  { url: 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1920&q=85', title: 'Alpine Lakes', subtitle: 'Dolomites, Italy' },
+  { url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1920&q=85', title: 'Tropical Paradise', subtitle: 'Malé, Maldives' },
 ];
 
 const LOCKOUT_MESSAGES = {
@@ -75,7 +55,7 @@ export default function LoginPage() {
         setPrevSlide(s);
         return (s + 1) % SLIDES.length;
       });
-    }, 5000);
+    }, 6000);
     return () => clearInterval(t);
   }, []);
 
@@ -121,186 +101,161 @@ export default function LoginPage() {
 
   return (
     <>
-      {/* ── Global keyframe animations ── */}
+      {/* ── Animations (all respect "reduce motion") ── */}
       <style>{`
-        @keyframes kenburns {
-          0%   { transform: scale(1)    translateX(0)    translateY(0); }
-          50%  { transform: scale(1.08) translateX(-1%)  translateY(-1%); }
-          100% { transform: scale(1)    translateX(0)    translateY(0); }
-        }
-        @keyframes floatBubble {
-          0%, 100% { transform: translateY(0px) scale(1); opacity: 0.07; }
-          50%       { transform: translateY(-22px) scale(1.05); opacity: 0.13; }
-        }
-        @keyframes waveMove {
-          0%   { transform: translateX(0); }
-          100% { transform: translateX(-50%); }
-        }
-        @keyframes fadeSlideUp {
-          from { opacity: 0; transform: translateY(18px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to   { opacity: 1; }
-        }
-        @keyframes slideFormIn {
-          from { opacity: 0; transform: translateX(30px); }
-          to   { opacity: 1; transform: translateX(0); }
-        }
-        @keyframes shimmer {
-          0%   { background-position: -400px 0; }
-          100% { background-position: 400px 0; }
-        }
-        .img-kenburns {
-          animation: kenburns 14s ease-in-out infinite;
-        }
-        .bubble {
-          animation: floatBubble var(--dur, 7s) ease-in-out var(--delay, 0s) infinite;
-        }
-        .wave-track {
-          animation: waveMove 12s linear infinite;
-        }
-        .caption-anim {
-          animation: fadeSlideUp 0.7s ease both;
-        }
-        .form-anim {
-          animation: slideFormIn 0.6s cubic-bezier(0.22,1,0.36,1) both;
-        }
-        .img-fade {
-          animation: fadeIn 1s ease both;
+        @keyframes lxKenburns { 0% { transform: scale(1.04); } 100% { transform: scale(1.16) translate(-1.5%, -1%); } }
+        @keyframes lxUp { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes lxCard { from { opacity: 0; transform: translateY(26px) scale(.97); } to { opacity: 1; transform: none; } }
+        @keyframes lxLine { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        @keyframes lxFloat { 0%,100% { transform: translateY(0); opacity: .35; } 50% { transform: translateY(-26px); opacity: .9; } }
+        @keyframes lxShine { 0% { transform: translateX(-120%) skewX(-20deg); } 60%,100% { transform: translateX(260%) skewX(-20deg); } }
+        @keyframes lxDash { to { stroke-dashoffset: -40; } }
+        @keyframes lxProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        @keyframes lxGlow { 0%,100% { opacity: .45; } 50% { opacity: .8; } }
+        .lx-bg { animation: lxKenburns 12s ease-out both; }
+        .lx-up { animation: lxUp .8s cubic-bezier(.22,1,.36,1) both; }
+        .lx-card { animation: lxCard .9s cubic-bezier(.22,1,.36,1) .15s both; }
+        .lx-line { transform-origin: left; animation: lxLine 1.1s cubic-bezier(.22,1,.36,1) .5s both; }
+        .lx-dot { animation: lxFloat var(--d,7s) ease-in-out var(--l,0s) infinite; }
+        .lx-shine::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: lxShine 3.6s ease-in-out 1.2s infinite; }
+        .lx-route { stroke-dasharray: 4 8; animation: lxDash 1.6s linear infinite; }
+        .lx-progress { transform-origin: left; animation: lxProgress 6s linear both; }
+        .lx-glow { animation: lxGlow 5s ease-in-out infinite; }
+        .lx-input:focus { border-color: #d4aa48; box-shadow: 0 0 0 4px rgba(212,170,72,.18); }
+        @media (prefers-reduced-motion: reduce) {
+          .lx-bg, .lx-up, .lx-card, .lx-line, .lx-dot, .lx-shine::after, .lx-route, .lx-progress, .lx-glow { animation: none !important; }
         }
       `}</style>
 
-      <div className="flex min-h-screen">
+      <div className="relative flex min-h-screen overflow-hidden bg-brand-900">
+        {/* ══ Full-screen travel photos, cross-fading with a slow zoom ══ */}
+        {SLIDES.map((s, i) => (
+          <img
+            key={i === slide ? `on-${slide}` : i}
+            src={s.url}
+            alt=""
+            aria-hidden="true"
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1400ms] ${i === slide ? 'lx-bg opacity-100' : 'opacity-0'}`}
+          />
+        ))}
+        {/* Navy veil: deep on the left for the text, lighter on the right */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0b1a33]/95 via-[#0b1a33]/75 to-[#0b1a33]/55" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0b1a33]/90 via-transparent to-[#0b1a33]/40" />
+        <div className="lx-glow pointer-events-none absolute -left-40 top-1/3 h-[420px] w-[420px] rounded-full bg-gold-500/20 blur-[120px]" />
 
-        {/* ══════════════ LEFT PANEL ══════════════ */}
-        <div className="relative hidden w-[58%] overflow-hidden lg:flex flex-col">
+        {/* Floating gold specks */}
+        {[
+          ['12%', '22%', '7s', '0s'], ['30%', '70%', '9s', '1.2s'], ['48%', '35%', '8s', '2.4s'],
+          ['8%', '80%', '10s', '.6s'], ['40%', '12%', '6.5s', '3s'], ['55%', '82%', '8.5s', '1.8s'],
+        ].map(([l, t, d, del], i) => (
+          <span
+            key={i}
+            className="lx-dot pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-gold-300 shadow-[0_0_12px_3px_rgba(224,192,107,.5)]"
+            style={{ left: l, top: t, '--d': d, '--l': del }}
+          />
+        ))}
 
-          {/* Slide images with cross-fade */}
-          {SLIDES.map((s, i) => (
-            <img
-              key={i}
-              src={s.url}
-              alt={s.title}
-              className={`img-kenburns absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${i === slide ? 'opacity-100 z-10' : 'opacity-0 z-0'}`}
-            />
-          ))}
-
-          {/* Gradient overlays */}
-          <div className="absolute inset-0 z-20 bg-gradient-to-br from-[#0a2a6e]/85 via-[#1144b0]/45 to-transparent" />
-          <div className="absolute inset-0 z-20 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-
-          {/* Floating glass bubbles */}
-          {BUBBLES.map((b, i) => (
-            <div
-              key={i}
-              className="bubble absolute rounded-full border border-white/20 bg-white/5 backdrop-blur-sm z-30"
-              style={{ width: b.w, height: b.h, left: b.left, top: b.top, '--delay': b.delay, '--dur': b.dur }}
-            />
-          ))}
-
-          {/* Animated SVG wave at bottom */}
-          <div className="absolute bottom-0 left-0 right-0 z-30 overflow-hidden leading-none" style={{ height: 90 }}>
-            <div className="wave-track flex" style={{ width: '200%' }}>
-              <svg viewBox="0 0 1440 90" className="w-1/2 shrink-0 fill-white/10" preserveAspectRatio="none">
-                <path d="M0,40 C180,80 360,0 540,40 C720,80 900,0 1080,40 C1260,80 1440,20 1440,40 L1440,90 L0,90 Z" />
-              </svg>
-              <svg viewBox="0 0 1440 90" className="w-1/2 shrink-0 fill-white/10" preserveAspectRatio="none">
-                <path d="M0,40 C180,80 360,0 540,40 C720,80 900,0 1080,40 C1260,80 1440,20 1440,40 L1440,90 L0,90 Z" />
-              </svg>
-            </div>
-          </div>
-
-          {/* Second wave layer (offset) */}
-          <div className="absolute bottom-0 left-0 right-0 z-30 overflow-hidden leading-none" style={{ height: 60 }}>
-            <div className="flex" style={{ width: '200%', animation: 'waveMove 8s linear infinite reverse' }}>
-              <svg viewBox="0 0 1440 60" className="w-1/2 shrink-0 fill-white/8" preserveAspectRatio="none">
-                <path d="M0,20 C240,50 480,0 720,25 C960,50 1200,5 1440,20 L1440,60 L0,60 Z" />
-              </svg>
-              <svg viewBox="0 0 1440 60" className="w-1/2 shrink-0 fill-white/8" preserveAspectRatio="none">
-                <path d="M0,20 C240,50 480,0 720,25 C960,50 1200,5 1440,20 L1440,60 L0,60 Z" />
-              </svg>
-            </div>
-          </div>
-
-          {/* Top-left brand */}
-          <div className="absolute left-8 top-8 z-40 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 backdrop-blur-md border border-white/20">
-              <Compass size={20} className="text-white" />
-            </div>
+        {/* ══ LEFT: brand story (computer screens) ══ */}
+        <div className="relative z-10 hidden flex-1 flex-col justify-between px-12 py-10 lg:flex xl:px-16">
+          {/* Brand */}
+          <div className="lx-up flex items-center gap-3" style={{ animationDelay: '.05s' }}>
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gold shadow-lg shadow-black/40 ring-1 ring-gold-200/50">
+              <Compass size={22} className="text-white" />
+            </span>
             <div>
-              <p className="text-[15px] font-bold leading-tight text-white drop-shadow">Travel CRM</p>
-              <p className="text-[10px] uppercase tracking-widest text-white/60">Trip CRM</p>
+              <p className="font-display text-[19px] font-semibold leading-tight text-white">Travel CRM</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold-300/90">Trips · Quotes · Bookings</p>
             </div>
           </div>
 
-          {/* Floating quote card */}
-          <div className="absolute right-7 top-1/2 -translate-y-1/2 z-40 max-w-[195px] rounded-2xl border border-white/25 bg-white/10 p-5 shadow-2xl backdrop-blur-md"
-               style={{ animation: 'floatBubble 6s ease-in-out infinite', opacity: 1 }}>
-            <div className="mb-2 text-2xl leading-none text-white/80">"</div>
-            <p className="text-[12.5px] italic leading-relaxed text-white/90">
-              The sea, once it casts its spell, holds one in its net of wonder forever.
+          {/* Headline + animated flight route */}
+          <div className="max-w-xl">
+            <svg viewBox="0 0 420 120" className="lx-up mb-6 h-24 w-[380px] overflow-visible" style={{ animationDelay: '.25s' }} aria-hidden="true">
+              <path id="lx-flight" d="M6 104 C 120 10, 290 10, 410 70" fill="none" stroke="rgba(224,192,107,.55)" strokeWidth="1.6" className="lx-route" />
+              <circle cx="6" cy="104" r="4.5" fill="#e0c06b" />
+              <circle cx="410" cy="70" r="4.5" fill="none" stroke="#e0c06b" strokeWidth="1.6" />
+              <g>
+                <path d="M-9 -3 L9 0 L-9 3 L-5 0 Z M-3 0 L-7 -8 L-3 -8 L3 0 L-3 8 L-7 8 Z" fill="#fff" />
+                <animateMotion dur="7s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".45 0 .55 1">
+                  <mpath href="#lx-flight" />
+                </animateMotion>
+              </g>
+            </svg>
+
+            <p className="lx-up mb-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold-300" style={{ animationDelay: '.35s' }}>
+              Your travel business, beautifully run
             </p>
-            <p className="mt-3 text-[11px] font-semibold text-white/55">— Jacques Cousteau</p>
+            <h1 className="lx-up text-[46px] font-semibold leading-[1.08] text-white xl:text-[54px]" style={{ animationDelay: '.45s' }}>
+              Every journey,<br />
+              <span className="bg-gradient-to-r from-gold-200 via-gold-300 to-gold-500 bg-clip-text italic text-transparent">perfectly planned.</span>
+            </h1>
+            <div className="lx-line mt-6 h-px w-40 bg-gradient-to-r from-gold-400 to-transparent" />
+            <p className="lx-up mt-6 max-w-md text-[15px] leading-relaxed text-slate-300" style={{ animationDelay: '.6s' }}>
+              Leads, quotations, bookings, payments and your whole team — in one elegant place.
+            </p>
+
+            {/* Feature chips */}
+            <div className="lx-up mt-8 flex flex-wrap gap-2.5" style={{ animationDelay: '.75s' }}>
+              {['Instant lead capture', 'Beautiful quotations', 'Payments & invoices', 'Team assignment'].map((t) => (
+                <span key={t} className="rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-1.5 text-[12px] font-medium text-slate-200 backdrop-blur-sm">
+                  <span className="mr-1.5 text-gold-300">✦</span>{t}
+                </span>
+              ))}
+            </div>
           </div>
 
-          {/* Bottom caption + dots */}
-          <div className="absolute bottom-10 left-0 right-0 z-40 px-10">
-            <div key={slide} className="caption-anim mb-5">
-              <div className="mb-2 flex items-center gap-1.5">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} size={11} className="fill-amber-400 text-amber-400" />
-                ))}
-                <span className="ml-1 text-[11px] text-white/60">Premium Experience</span>
+          {/* Destination caption + slide progress */}
+          <div className="flex items-end justify-between gap-6">
+            <div key={slide} className="lx-up">
+              <div className="mb-1.5 flex items-center gap-1">
+                {[...Array(5)].map((_, i) => <Star key={i} size={11} className="fill-gold-300 text-gold-300" />)}
+                <span className="ml-1.5 text-[11px] text-slate-400">Featured destination</span>
               </div>
-              <h2 className="text-[28px] font-extrabold leading-tight text-white drop-shadow-md">
-                {SLIDES[slide].title}
-              </h2>
-              <p className="mt-0.5 text-sm text-white/65">{SLIDES[slide].subtitle}</p>
+              <p className="font-display text-[24px] font-semibold text-white">{SLIDES[slide].title}</p>
+              <p className="text-[13px] text-slate-400">{SLIDES[slide].subtitle}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 pb-1.5">
               {SLIDES.map((_, i) => (
                 <button
                   key={i}
+                  type="button"
                   onClick={() => goSlide(i)}
-                  className={`h-1.5 rounded-full transition-all duration-500 ${i === slide ? 'w-8 bg-white' : 'w-2 bg-white/35 hover:bg-white/60'}`}
-                />
+                  aria-label={`Show photo ${i + 1}`}
+                  className="relative h-1 w-10 overflow-hidden rounded-full bg-white/20 transition hover:bg-white/35"
+                >
+                  {i === slide && <span key={`p-${slide}`} className="lx-progress absolute inset-0 rounded-full bg-gold-300" />}
+                  {i < slide && <span className="absolute inset-0 rounded-full bg-white/50" />}
+                </button>
               ))}
             </div>
           </div>
         </div>
 
-        {/* ══════════════ RIGHT PANEL ══════════════ */}
-        <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-slate-50 px-8 py-12">
-
-          {/* Subtle animated background circles */}
-          <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-brand-100/50 blur-3xl"
-               style={{ animation: 'floatBubble 9s ease-in-out infinite' }} />
-          <div className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-brand-200/30 blur-3xl"
-               style={{ animation: 'floatBubble 11s ease-in-out 2s infinite' }} />
-
-          {/* Mobile logo */}
-          <div className="mb-8 flex flex-col items-center lg:hidden">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-lg">
-              <Compass size={28} />
-            </div>
-            <h1 className="mt-3 text-xl font-bold text-slate-900">Travel CRM</h1>
+        {/* ══ RIGHT: sign-in card ══ */}
+        <div className="relative z-10 flex w-full flex-col items-center justify-center px-5 py-10 lg:w-[520px] lg:shrink-0 lg:px-10 xl:w-[560px]">
+          {/* Phone brand */}
+          <div className="lx-up mb-7 flex flex-col items-center lg:hidden">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gold shadow-lg shadow-black/40 ring-1 ring-gold-200/50">
+              <Compass size={28} className="text-white" />
+            </span>
+            <p className="mt-3 font-display text-2xl font-semibold text-white">Travel CRM</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold-300/90">Trips · Quotes · Bookings</p>
           </div>
 
-          <div className="form-anim relative w-full max-w-[400px]">
+          <div className="lx-card relative w-full max-w-[420px] rounded-[28px] border border-white/60 bg-white/[0.96] p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] backdrop-blur-xl sm:p-9">
+            {/* Gold hairline along the top of the card */}
+            <div className="absolute inset-x-10 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-gold-400 to-transparent" />
 
             {/* Heading */}
-            <div className="mb-8">
-              <h2 className="text-[30px] font-extrabold leading-tight text-slate-900">Welcome back 👋</h2>
-              <p className="mt-1.5 text-sm text-slate-500">
-                Sign in to manage bookings, quotes & your team.
-              </p>
+            <div className="lx-up mb-7" style={{ animationDelay: '.35s' }}>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.26em] text-gold-600">Welcome back</p>
+              <h2 className="mt-1.5 font-display text-[30px] font-semibold leading-tight text-brand-900">Sign in to your account</h2>
+              <p className="mt-1.5 text-[13.5px] text-slate-500">Manage bookings, quotes &amp; your team.</p>
             </div>
 
             {/* Suspended / expired lockout notice */}
             {lockoutMsg && (
-              <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+              <div className="lx-up mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
                 {lockoutMsg}
               </div>
             )}
@@ -309,48 +264,48 @@ export default function LoginPage() {
                 fill it in next time; the CRM itself never stores the password. */}
             <form onSubmit={handleSubmit} className="space-y-4" method="post" action="#" autoComplete="on">
               {/* Email */}
-              <div className="group">
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Email Address
+              <div className="lx-up group" style={{ animationDelay: '.45s' }}>
+                <label htmlFor="login-email" className="mb-1.5 block text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">
+                  Email address
                 </label>
                 <div className="relative">
-                  <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition group-focus-within:text-brand-500" />
+                  <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition group-focus-within:text-gold-500" />
                   <input
                     type="email"
                     id="login-email"
                     name="email"
                     autoComplete="username"
-                    className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 shadow-sm outline-none transition duration-200 focus:border-brand-400 focus:ring-3 focus:ring-brand-100 hover:border-slate-300"
+                    className="lx-input w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-4 text-[14px] text-slate-900 outline-none transition duration-200 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="your@email.com"
+                    placeholder="you@company.com"
                     required
                   />
                 </div>
               </div>
 
               {/* Password */}
-              <div className="group">
+              <div className="lx-up group" style={{ animationDelay: '.55s' }}>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <label htmlFor="login-password" className="block text-[11.5px] font-semibold uppercase tracking-wider text-slate-500">
                     Password
                   </label>
                   <button
                     type="button"
                     onClick={() => { setForgotEmail(email); setForgotOpen(true); }}
-                    className="text-xs font-medium text-brand-600 hover:text-brand-700 hover:underline"
+                    className="text-[12px] font-semibold text-gold-600 transition hover:text-gold-700 hover:underline"
                   >
                     Forgot password?
                   </button>
                 </div>
                 <div className="relative">
-                  <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition group-focus-within:text-brand-500" />
+                  <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition group-focus-within:text-gold-500" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     id="login-password"
                     name="password"
                     autoComplete="current-password"
-                    className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-11 text-sm text-slate-900 shadow-sm outline-none transition duration-200 focus:border-brand-400 focus:ring-3 focus:ring-brand-100 hover:border-slate-300"
+                    className="lx-input w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-11 text-[14px] text-slate-900 outline-none transition duration-200 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
@@ -361,17 +316,17 @@ export default function LoginPage() {
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     title={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 transition hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 transition hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-300"
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
               </div>
 
-              <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-slate-600">
+              <label className="lx-up flex cursor-pointer select-none items-center gap-2.5 text-[13px] text-slate-600" style={{ animationDelay: '.65s' }}>
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-300"
+                  className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-gold-300"
                   checked={remember}
                   onChange={(e) => setRemember(e.target.checked)}
                 />
@@ -379,52 +334,53 @@ export default function LoginPage() {
               </label>
 
               {/* Submit */}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="group relative mt-2 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-brand-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-brand-300/40 transition-all duration-200 hover:bg-brand-700 hover:shadow-brand-400/50 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-60 disabled:hover:translate-y-0"
-              >
-                {/* Shimmer effect on hover */}
-                <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-                {submitting ? (
-                  <span className="flex items-center gap-2">
-                    <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-                    </svg>
-                    Signing in…
-                  </span>
-                ) : (
-                  <><span>Sign in</span><ArrowRight size={16} className="transition-transform group-hover:translate-x-1" /></>
-                )}
-              </button>
+              <div className="lx-up pt-1" style={{ animationDelay: '.75s' }}>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="lx-shine group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gold py-3.5 text-[14px] font-semibold tracking-wide text-white shadow-lg shadow-gold-600/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-gold-600/40 hover:brightness-105 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0"
+                >
+                  {submitting ? (
+                    <span className="relative flex items-center gap-2">
+                      <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                      </svg>
+                      Signing in…
+                    </span>
+                  ) : (
+                    <span className="relative flex items-center gap-2">
+                      Sign in <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" />
+                    </span>
+                  )}
+                </button>
+              </div>
             </form>
 
-            {/* Footer */}
-            <div className="mt-10 border-t border-slate-200 pt-6 text-center">
-              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
-                <span>Maldives</span>
-                <span className="text-slate-300">·</span>
-                <span>Tours, Transfers & Stays</span>
-                <span className="text-slate-300">·</span>
-                <span>© 2026 Travel CRM</span>
-              </div>
-              <p className="mt-1.5 text-[10.5px] text-slate-400">
-                Developed by <span className="font-semibold text-brand-600">NNC Digital</span>
-              </p>
+            {/* Trust line */}
+            <div className="lx-up mt-6 flex items-center justify-center gap-2 text-[11.5px] text-slate-400" style={{ animationDelay: '.85s' }}>
+              <Lock size={12} className="text-gold-500" /> Secure, encrypted sign-in
             </div>
           </div>
-        </div>
 
+          {/* Footer */}
+          <div className="lx-up mt-7 text-center" style={{ animationDelay: '1s' }}>
+            <p className="text-[11px] text-slate-400">© 2026 Travel CRM · Tours, Transfers &amp; Stays</p>
+            <p className="mt-1 text-[10.5px] text-slate-500">
+              Developed by <span className="font-semibold text-gold-300">NNC Digital</span>
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Forgot password */}
       {forgotOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setForgotOpen(false)}>
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-base font-bold text-slate-900">Reset your password</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-900/60 p-4 backdrop-blur-sm" onClick={() => setForgotOpen(false)}>
+          <div className="lx-card relative w-full max-w-sm overflow-hidden rounded-2xl bg-white p-6 shadow-2xl" style={{ animationDelay: '0s' }} onClick={(e) => e.stopPropagation()}>
+            <div className="absolute inset-x-8 top-0 h-[2px] bg-gradient-to-r from-transparent via-gold-400 to-transparent" />
+            <h3 className="font-display text-lg font-semibold text-brand-900">Reset your password</h3>
             <p className="mt-1 text-xs text-slate-500">
-              Enter your account email and we'll send you a link to choose a new password.
+              Enter your account email and we&apos;ll send you a link to choose a new password.
             </p>
             <form onSubmit={submitForgot} className="mt-4 space-y-3">
               <input
@@ -433,14 +389,14 @@ export default function LoginPage() {
                 autoFocus
                 value={forgotEmail}
                 onChange={(e) => setForgotEmail(e.target.value)}
-                placeholder="your@email.com"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
+                placeholder="you@company.com"
+                className="lx-input w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none"
               />
               <div className="flex justify-end gap-2 pt-1">
                 <button type="button" onClick={() => setForgotOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
                   Cancel
                 </button>
-                <button type="submit" disabled={forgotSending || !forgotEmail.trim()} className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
+                <button type="submit" disabled={forgotSending || !forgotEmail.trim()} className="rounded-xl bg-gold px-4 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-105 disabled:opacity-60">
                   {forgotSending ? 'Sending…' : 'Send reset link'}
                 </button>
               </div>
