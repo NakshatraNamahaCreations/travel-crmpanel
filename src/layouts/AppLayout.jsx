@@ -167,7 +167,7 @@ export default function AppLayout() {
   useCompanyIdentity();
   return (
     <div className="flex min-h-screen bg-surface print:block print:min-h-0 print:bg-white">
-      {/* Dark menu on the left (computer screens); phones get the top bar instead */}
+      {/* Light menu on the left (computer screens); phones get the top bar instead */}
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col print:block">
         {/* App chrome is never printed — only the page content (invoices, quotations…) */}
@@ -176,7 +176,7 @@ export default function AppLayout() {
           <DesktopHeader />
           <SubscriptionBanner />
         </div>
-        <main className="min-w-0 flex-1">
+        <main className="min-w-0 flex-1 lg:mb-3 lg:mr-3 lg:rounded-2xl lg:border lg:border-slate-200/80 lg:bg-white lg:shadow-[0_1px_2px_rgba(16,24,40,.03)] print:m-0 print:border-0">
           <GatedOutlet />
         </main>
       </div>

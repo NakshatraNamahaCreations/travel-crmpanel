@@ -1,19 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
-  ArrowRight, ChevronRight, Plus, IndianRupee, Inbox, FileText, Percent,
+  ArrowRight, ChevronRight, Plus, RefreshCw,
   PhoneCall, Wallet, PlaneTakeoff, PlaneLanding, AlertCircle, MapPin, CalendarDays,
 } from 'lucide-react';
 import { useAuth } from '../store/AuthContext.jsx';
-import { company } from '../config/company.js';
 import { reportsApi } from '../api/reports.js';
 import { queriesApi } from '../api/queries.js';
 import { money } from '../lib/pricing.js';
 import { tripNo } from '../lib/format.js';
 import { cn } from '../lib/cn.js';
-import PageBanner from '../components/ui/PageBanner.jsx';
 
 const TONES = {
   brand: 'bg-brand-50 text-brand-600 ring-brand-100',
@@ -27,7 +25,7 @@ const TONES = {
 // Pipeline stages in the order a trip moves through them, with the bar colour for each.
 const STAGES = [
   { value: 'new_query', label: 'New Query', bar: 'bg-brand-500' },
-  { value: 'in_progress', label: 'In Progress', bar: 'bg-gold-400' },
+  { value: 'in_progress', label: 'In Progress', bar: 'bg-amber-400' },
   { value: 'converted', label: 'Converted', bar: 'bg-emerald-500' },
   { value: 'on_trip', label: 'On Trip', bar: 'bg-violet-500' },
   { value: 'past', label: 'Past Trips', bar: 'bg-slate-400' },
@@ -47,10 +45,10 @@ const STATUS_PILL = {
 function Panel({ title, subtitle, to, linkLabel = 'View all', children, className, bodyClass }) {
   return (
     <section className={cn('card card-flush overflow-hidden', className)}>
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
-        <div className="min-w-0">
-          <h2 className="text-[14.5px] font-semibold text-slate-900">{title}</h2>
-          {subtitle && <p className="text-[12px] text-slate-500">{subtitle}</p>}
+      <div className="flex items-center justify-between gap-3 px-6 pb-2 pt-5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h2 className="text-[19px] font-semibold tracking-tight text-slate-900">{title}</h2>
+          {subtitle && <p className="text-[14.5px] text-slate-500">{subtitle}</p>}
         </div>
         {to && (
           <Link to={to} className="group flex shrink-0 items-center gap-1 text-[12.5px] font-semibold text-brand-600 hover:text-brand-700">
@@ -58,24 +56,17 @@ function Panel({ title, subtitle, to, linkLabel = 'View all', children, classNam
           </Link>
         )}
       </div>
-      <div className={bodyClass ?? 'p-5'}>{children}</div>
+      <div className={bodyClass ?? 'px-6 pb-6 pt-3'}>{children}</div>
     </section>
   );
 }
 
-function Kpi({ label, value, hint, to, icon: Icon, tone }) {
+function Kpi({ label, value, hint, to }) {
   return (
-    <Link to={to} className="card card-interactive group relative overflow-hidden p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[12.5px] font-medium text-slate-500">{label}</p>
-          <p className="mt-1.5 truncate text-[26px] font-bold leading-none tracking-tight tabular-nums text-slate-900">{value}</p>
-          {hint && <p className="mt-2 text-[12px] text-slate-400">{hint}</p>}
-        </div>
-        <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset', TONES[tone])}>
-          <Icon size={20} />
-        </span>
-      </div>
+    <Link to={to} className="group min-w-0 px-0 py-1 transition sm:border-l sm:border-slate-200 sm:px-8 sm:first:border-l-0 sm:first:pl-0">
+      <p className="text-[15px] font-medium text-slate-700">{label}</p>
+      <p className="mt-2 truncate text-[34px] font-semibold leading-none tracking-tight tabular-nums text-slate-900 group-hover:text-brand-600">{value}</p>
+      {hint && <p className="mt-3 text-[14.5px] text-slate-500">{hint}</p>}
     </Link>
   );
 }
@@ -107,21 +98,27 @@ function Mini({ label, value, to }) {
   );
 }
 
-const PERIODS = [['today', 'Today'], ['week', 'This week'], ['month', 'This month']];
+const PERIODS = [['today', 'Today'], ['week', '7 days'], ['month', '30 days']];
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default function DashboardPage() {
-  const { user, organization, can } = useAuth();
+  const { user, can } = useAuth();
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const [period, setPeriod] = useState('month');
+  const [paused, setPaused] = useState(false);
 
-  const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: () => reportsApi.dashboard(), refetchInterval: 60000 });
-  const statsQ = useQuery({ queryKey: ['queries-stats'], queryFn: queriesApi.stats, refetchInterval: 30000 });
+  const { data, isLoading, dataUpdatedAt, refetch, isFetching } = useQuery({ queryKey: ['dashboard'], queryFn: () => reportsApi.dashboard(), refetchInterval: paused ? false : 60000 });
+  const statsQ = useQuery({ queryKey: ['queries-stats'], queryFn: queriesApi.stats, refetchInterval: paused ? false : 30000 });
   const recentQ = useQuery({
     queryKey: ['dashboard-recent'],
     queryFn: () => queriesApi.list({ status: 'all', page: 1, limit: 6, sort: '-createdAt' }),
-    refetchInterval: 30000,
+    refetchInterval: paused ? false : 30000,
   });
+  const refreshAll = () => { refetch(); statsQ.refetch(); recentQ.refetch(); };
+  // Re-render every 30s so "updated … ago" stays true.
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
 
   const d = data || {};
   const sales = d.salesStats?.[period] || {};
@@ -134,55 +131,71 @@ export default function DashboardPage() {
   const counts = Object.fromEntries((statsQ.data?.counts || []).map((c) => [c.value, c.count]));
   const total = statsQ.data?.all || 0;
   const recent = recentQ.data?.data || [];
-  const periodLabel = PERIODS.find(([k]) => k === period)?.[1].toLowerCase();
 
   const dueTxt = (b) => (b?.count ? money(b.amount) : '—');
 
+  // The big line at the top: what needs you right now, in plain words.
+  const waiting = [
+    fu.today ? plural(fu.today, 'follow-up') : null,
+    ts.today ? plural(ts.today, 'departure') : null,
+    due.today?.count ? plural(due.today.count, 'payment') : null,
+  ].filter(Boolean);
+  const headline = waiting.length ? `${waiting.join(', ')} waiting on you.` : 'Nothing is waiting on you.';
+  const first = user?.name?.split(' ')[0] || '';
+  const summary = [
+    `${greeting}${first ? `, ${first}` : ''}.`,
+    `${plural(sales.leads ?? 0, 'new lead')} and ${plural(sales.quotes ?? 0, 'quote')} ${period === 'today' ? 'today' : `in the last ${period === 'week' ? '7' : '30'} days`}.`,
+    fu.yesterday ? `${plural(fu.yesterday, 'follow-up')} missed yesterday.` : 'No missed follow-ups.',
+  ].join(' ');
+
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
-      {/* Welcome banner */}
-      <PageBanner
-        title={`${greeting}, ${user?.name?.split(' ')[0] || ''}`}
-        subtitle={
-          <span>
-            {format(new Date(), 'EEEE, d MMMM yyyy')} · {organization?.name || company.name}
-            <span className="mx-2 text-gold-400">✦</span>
-            {fu.today ? `${fu.today} follow-up${fu.today > 1 ? 's' : ''} due today` : 'No follow-ups due today'}
-            {ts.today ? ` · ${ts.today} trip${ts.today > 1 ? 's' : ''} start today` : ''}
+    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-12 lg:py-12">
+      {/* Headline */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[18px] font-semibold text-slate-900">{format(new Date(), 'EEEE, d MMMM')}</p>
+          <h1 className="mt-3 text-[34px] font-semibold leading-[1.1] text-slate-900 sm:text-[44px]">{headline}</h1>
+          <p className="mt-4 max-w-4xl text-[17px] leading-relaxed text-slate-600">{summary}</p>
+        </div>
+        {can('trips.create') && (
+          <Link to="/trips/new" className="btn-primary px-4 py-2.5 text-[14px]"><Plus size={16} /> Add New Query</Link>
+        )}
+      </div>
+
+      {/* Period tabs + live status */}
+      <div className="mt-9 flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/70">
+        <div className="flex gap-8 pl-0">
+          {PERIODS.map(([k, label]) => (
+            <button key={k} type="button" onClick={() => setPeriod(k)} data-active={period === k} className="tab-line">
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-5 pb-3 text-[15px]">
+          <span className="text-slate-500">
+            <span className={cn('mr-1.5 inline-block h-2 w-2 rounded-full align-middle', paused ? 'bg-slate-300' : 'bg-emerald-500')} />
+            <span className={cn('font-medium', paused ? 'text-slate-500' : 'text-emerald-600')}>{paused ? 'Paused' : 'Live'}</span>
+            {dataUpdatedAt ? ` · updated ${Date.now() - dataUpdatedAt < 60000 ? 'just now' : formatDistanceToNow(dataUpdatedAt, { addSuffix: true })}` : ''}
           </span>
-        }
-        right={
-          <>
-            <Link to="/trips" className="btn-secondary">View trips</Link>
-            {can('trips.create') && <Link to="/trips/new" className="btn-primary"><Plus size={15} /> Add New Query</Link>}
-          </>
-        }
-      />
+          <button type="button" onClick={() => setPaused((v) => !v)} className="font-medium text-brand-600 underline decoration-brand-300 underline-offset-4 hover:text-brand-700">
+            {paused ? 'Resume' : 'Pause'}
+          </button>
+          <button type="button" onClick={refreshAll} className="flex items-center gap-1.5 font-medium text-brand-600 underline decoration-brand-300 underline-offset-4 hover:text-brand-700">
+            <RefreshCw size={15} className={cn(isFetching && 'animate-spin')} /> Refresh
+          </button>
+        </div>
+      </div>
 
       {isLoading ? (
         <div className="py-20 text-center text-slate-400">Loading dashboard…</div>
       ) : (
         <>
           {/* Sales numbers */}
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-semibold text-slate-900">Sales overview</h2>
-            <div className="flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-xs">
-              {PERIODS.map(([k, label]) => (
-                <button
-                  key={k}
-                  onClick={() => setPeriod(k)}
-                  className={cn('rounded-md px-3 py-1 text-xs font-semibold transition', period === k ? 'bg-brand-800 text-gold-200' : 'text-slate-500 hover:text-slate-800')}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Kpi label="Revenue" hint={`Booked ${periodLabel}`} to="/sales-reports" value={money(sales.revenue || 0)} icon={IndianRupee} tone="green" />
-            <Kpi label="New leads" hint={`Enquiries ${periodLabel}`} to="/sales-reports" value={sales.leads ?? 0} icon={Inbox} tone="brand" />
-            <Kpi label="Quotes sent" hint={`Quotations ${periodLabel}`} to="/sales-reports" value={sales.quotes ?? 0} icon={FileText} tone="violet" />
-            <Kpi label="Conversion" hint="Leads turned into bookings" to="/sales-reports" value={`${sales.conversionPct ?? 0}%`} icon={Percent} tone="amber" />
+          <div className="mb-10 mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-y-8 xl:grid-cols-4">
+            <Kpi label="Revenue" hint="booked in this period" to="/sales-reports" value={money(sales.revenue || 0)} />
+            <Kpi label="New leads" hint="enquiries in this period" to="/sales-reports" value={sales.leads ?? 0} />
+            <Kpi label="Quotes sent" hint="quotations in this period" to="/sales-reports" value={sales.quotes ?? 0} />
+            <Kpi label="Conversion" hint={(sales.leads ?? 0) ? 'leads turned into bookings' : 'no leads in this period'} to="/sales-reports" value={(sales.leads ?? 0) ? `${sales.conversionPct ?? 0}%` : '—'} />
           </div>
 
           <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-3">

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -19,15 +19,11 @@
   p {
     @apply leading-prose;
   }
-  /* Page titles use the elegant display serif — the signature of the luxury look. */
+  /* Page titles: plain, tight, editorial. */
   h1 {
-    font-family: 'Playfair Display', Georgia, serif;
-    letter-spacing: -0.01em;
-    font-variant-numeric: lining-nums;
+    letter-spacing: -0.025em;
   }
-  /* Badges and chips inside a title keep the normal font. */
   h1 [class*='rounded'], h1 button, h1 input, h1 select {
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     letter-spacing: normal;
   }
   .tabular-nums {
@@ -53,7 +49,7 @@
     @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold tracking-tight transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-brand-600 text-white shadow-sm shadow-brand-600/25 hover:bg-brand-700 hover:shadow-md hover:shadow-brand-600/25 active:scale-[.98];
+    @apply btn bg-brand-500 text-white shadow-sm shadow-brand-500/20 hover:bg-brand-600 active:scale-[.98];
   }
   .btn-secondary {
     @apply btn border border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[.98];
@@ -74,7 +70,7 @@
     @apply font-medium normal-case tracking-normal text-slate-400;
   }
   .card {
-    @apply rounded-2xl border border-slate-200/70 bg-white p-4 shadow-soft;
+    @apply rounded-2xl border border-slate-200/80 bg-white p-4;
   }
   .card-compact {
     @apply p-4;
@@ -281,19 +277,14 @@
 /* --- Luxury navy banners --------------------------------------------------
    Buttons a page puts inside its navy banner: the main one turns gold, the
    others become see-through glass so they read on the dark photo. */
-.lux-banner .btn-primary {
-  background-image: linear-gradient(135deg, #e6c674 0%, #c29434 55%, #a57a27 100%);
-  background-color: #c29434;
-  color: #fff;
-  box-shadow: 0 4px 14px -4px rgba(165, 122, 39, 0.55);
+/* Underlined text tabs (Today · 7 days · 30 days) used by the dashboard. */
+.tab-line {
+  @apply relative pb-3 text-[15px] font-medium text-slate-500 transition-colors hover:text-slate-900;
 }
-.lux-banner .btn-primary:hover { filter: brightness(1.06); }
-.lux-banner .btn-secondary {
-  background-color: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #fff;
+.tab-line[data-active='true'] {
+  @apply text-slate-900;
 }
-.lux-banner .btn-secondary:hover {
-  background-color: rgba(255, 255, 255, 0.16);
-  color: #fff;
+.tab-line[data-active='true']::after {
+  content: '';
+  @apply absolute -left-3 -right-3 bottom-0 h-[2px] rounded-full bg-brand-500;
 }

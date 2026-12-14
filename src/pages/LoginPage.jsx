@@ -127,7 +127,7 @@ export default function LoginPage() {
         }
       `}</style>
 
-      <div className="relative flex min-h-screen overflow-hidden bg-brand-900">
+      <div className="relative flex min-h-screen overflow-hidden bg-slate-950">
         {/* ══ Full-screen travel photos, cross-fading with a slow zoom ══ */}
         {SLIDES.map((s, i) => (
           <img
@@ -138,9 +138,9 @@ export default function LoginPage() {
             className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1400ms] ${i === slide ? 'lx-bg opacity-100' : 'opacity-0'}`}
           />
         ))}
-        {/* Navy veil: deep on the left for the text, lighter on the right */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0b1a33]/95 via-[#0b1a33]/75 to-[#0b1a33]/55" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0b1a33]/90 via-transparent to-[#0b1a33]/40" />
+        {/* Dark veil: deep on the left for the text, lighter on the right */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0f1115]/95 via-[#0f1115]/75 to-[#0f1115]/55" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0f1115]/90 via-transparent to-[#0f1115]/40" />
         <div className="lx-glow pointer-events-none absolute -left-40 top-1/3 h-[420px] w-[420px] rounded-full bg-gold-500/20 blur-[120px]" />
 
         {/* Floating gold specks */}
@@ -150,7 +150,7 @@ export default function LoginPage() {
         ].map(([l, t, d, del], i) => (
           <span
             key={i}
-            className="lx-dot pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-gold-300 shadow-[0_0_12px_3px_rgba(224,192,107,.5)]"
+            className="lx-dot pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-gold-300 shadow-[0_0_12px_3px_rgba(249,132,70,.5)]"
             style={{ left: l, top: t, '--d': d, '--l': del }}
           />
         ))}
@@ -249,7 +249,7 @@ export default function LoginPage() {
             {/* Heading */}
             <div className="lx-up mb-7" style={{ animationDelay: '.35s' }}>
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.26em] text-gold-600">Welcome back</p>
-              <h2 className="mt-1.5 font-display text-[30px] font-semibold leading-tight text-brand-900">Sign in to your account</h2>
+              <h2 className="mt-1.5 font-display text-[30px] font-semibold leading-tight text-slate-900">Sign in to your account</h2>
               <p className="mt-1.5 text-[13.5px] text-slate-500">Manage bookings, quotes &amp; your team.</p>
             </div>
 
@@ -326,7 +326,7 @@ export default function LoginPage() {
               <label className="lx-up flex cursor-pointer select-none items-center gap-2.5 text-[13px] text-slate-600" style={{ animationDelay: '.65s' }}>
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded border-slate-300 text-brand-800 focus:ring-gold-300"
+                  className="h-4 w-4 rounded border-slate-300 accent-brand-500 focus:ring-gold-300"
                   checked={remember}
                   onChange={(e) => setRemember(e.target.checked)}
                 />
@@ -375,10 +375,10 @@ export default function LoginPage() {
 
       {/* Forgot password */}
       {forgotOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-900/60 p-4 backdrop-blur-sm" onClick={() => setForgotOpen(false)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" onClick={() => setForgotOpen(false)}>
           <div className="lx-card relative w-full max-w-sm overflow-hidden rounded-2xl bg-white p-6 shadow-2xl" style={{ animationDelay: '0s' }} onClick={(e) => e.stopPropagation()}>
             <div className="absolute inset-x-8 top-0 h-[2px] bg-gradient-to-r from-transparent via-gold-400 to-transparent" />
-            <h3 className="font-display text-lg font-semibold text-brand-900">Reset your password</h3>
+            <h3 className="font-display text-lg font-semibold text-slate-900">Reset your password</h3>
             <p className="mt-1 text-xs text-slate-500">
               Enter your account email and we&apos;ll send you a link to choose a new password.
             </p>

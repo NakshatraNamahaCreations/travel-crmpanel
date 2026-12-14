@@ -37,7 +37,7 @@ export default function ServiceShell({
               </span>
             )}
             {onRefresh && (
-              <button onClick={onRefresh} className="rounded-md p-1 text-gold-300/80 transition hover:bg-white/10 hover:text-gold-200" title="Refresh">
+              <button onClick={onRefresh} className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-brand-600" title="Refresh">
                 <RefreshCw size={13} />
               </button>
             )}
@@ -46,7 +46,7 @@ export default function ServiceShell({
         right={(showSearch || actions) ? (
           <>
             {showSearch && (
-              <div className="flex w-full items-center gap-2 rounded-lg border border-white/20 bg-white px-3 py-2 shadow-xs transition focus-within:ring-4 focus-within:ring-gold-300/40 sm:w-72">
+              <div className="flex w-full items-center gap-2 rounded-lg border border-slate-300/80 bg-white px-3 py-2 transition focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-100 sm:w-72">
                 <Search size={15} className="text-slate-400" />
                 <input
                   value={search}

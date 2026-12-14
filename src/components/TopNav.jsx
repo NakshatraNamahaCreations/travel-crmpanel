@@ -334,7 +334,7 @@ export default function TopNav() {
               <button
                 onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
                 title={user?.name}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-800 lg:ml-1 lg:h-9 lg:w-9 text-[12px] font-bold text-gold-300 ring-2 ring-gold-400/60 shadow-sm transition hover:brightness-110"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 lg:ml-1 lg:h-9 lg:w-9 text-[12px] font-bold text-brand-700 shadow-sm transition hover:brightness-110"
               >
                 {initials}
               </button>
@@ -342,7 +342,7 @@ export default function TopNav() {
               {openMenu === 'profile' && (
                 <div className="absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-xl border border-slate-200/80 bg-white py-1 text-slate-700 shadow-lg">
                   <div className="flex items-center gap-2.5 border-b border-slate-100 px-3 pb-2.5 pt-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-800 text-[11px] font-bold text-gold-300">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-700">
                       {initials}
                     </span>
                     <span className="min-w-0">
