@@ -279,7 +279,7 @@
    others become see-through glass so they read on the dark photo. */
 /* Underlined text tabs (Today · 7 days · 30 days) used by the dashboard. */
 .tab-line {
-  @apply relative pb-3 text-[15px] font-medium text-slate-500 transition-colors hover:text-slate-900;
+  @apply relative pb-3 text-[14px] font-medium text-slate-500 transition-colors hover:text-slate-900;
 }
 .tab-line[data-active='true'] {
   @apply text-slate-900;

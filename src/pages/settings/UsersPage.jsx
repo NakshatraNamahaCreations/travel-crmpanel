@@ -19,7 +19,7 @@ import { roleDefaultGranted } from '../../lib/permissions.js';
 import PermissionSections from '../../components/PermissionSections.jsx';
 import FilterDrawer, { countFilters } from '../../components/ui/FilterDrawer.jsx';
 
-const ROLES = ['admin', 'manager', 'sales', 'operations', 'accounts'];
+const ROLES = ['admin', 'manager', 'sales', 'operations', 'accounts', 'marketing'];
 
 const EMPTY_FILTERS = { role: '' };
 const FILTER_FIELDS = [
@@ -27,7 +27,7 @@ const FILTER_FIELDS = [
 ];
 const ROLE_BADGE = {
   admin: 'bg-purple-50 text-purple-700', manager: 'bg-blue-50 text-blue-700',
-  sales: 'bg-green-50 text-green-700', operations: 'bg-amber-50 text-amber-700', accounts: 'bg-cyan-50 text-cyan-700',
+  sales: 'bg-green-50 text-green-700', operations: 'bg-amber-50 text-amber-700', accounts: 'bg-cyan-50 text-cyan-700', marketing: 'bg-pink-50 text-pink-700',
 };
 
 function UserForm({ existing, onSaved }) {

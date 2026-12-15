@@ -47,8 +47,8 @@ function Panel({ title, subtitle, to, linkLabel = 'View all', children, classNam
     <section className={cn('card card-flush overflow-hidden', className)}>
       <div className="flex items-center justify-between gap-3 px-6 pb-2 pt-5">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-          <h2 className="text-[19px] font-semibold tracking-tight text-slate-900">{title}</h2>
-          {subtitle && <p className="text-[14.5px] text-slate-500">{subtitle}</p>}
+          <h2 className="text-[16px] font-semibold tracking-tight text-slate-900">{title}</h2>
+          {subtitle && <p className="text-[13px] text-slate-500">{subtitle}</p>}
         </div>
         {to && (
           <Link to={to} className="group flex shrink-0 items-center gap-1 text-[12.5px] font-semibold text-brand-600 hover:text-brand-700">
@@ -64,9 +64,9 @@ function Panel({ title, subtitle, to, linkLabel = 'View all', children, classNam
 function Kpi({ label, value, hint, to }) {
   return (
     <Link to={to} className="group min-w-0 px-0 py-1 transition sm:border-l sm:border-slate-200 sm:px-8 sm:first:border-l-0 sm:first:pl-0">
-      <p className="text-[15px] font-medium text-slate-700">{label}</p>
-      <p className="mt-2 truncate text-[34px] font-semibold leading-none tracking-tight tabular-nums text-slate-900 group-hover:text-brand-600">{value}</p>
-      {hint && <p className="mt-3 text-[14.5px] text-slate-500">{hint}</p>}
+      <p className="text-[13.5px] font-medium text-slate-600">{label}</p>
+      <p className="mt-2 truncate text-[26px] font-semibold leading-none tracking-tight tabular-nums text-slate-900 group-hover:text-brand-600">{value}</p>
+      {hint && <p className="mt-2 text-[13px] text-slate-500">{hint}</p>}
     </Link>
   );
 }
@@ -134,16 +134,17 @@ export default function DashboardPage() {
 
   const dueTxt = (b) => (b?.count ? money(b.amount) : '—');
 
-  // The big line at the top: what needs you right now, in plain words.
+  // Line under the greeting: what is due today, in plain words.
   const waiting = [
     fu.today ? plural(fu.today, 'follow-up') : null,
     ts.today ? plural(ts.today, 'departure') : null,
     due.today?.count ? plural(due.today.count, 'payment') : null,
   ].filter(Boolean);
-  const headline = waiting.length ? `${waiting.join(', ')} waiting on you.` : 'Nothing is waiting on you.';
-  const first = user?.name?.split(' ')[0] || '';
+  const rawFirst = user?.name?.split(' ')[0] || '';
+  const first = rawFirst ? rawFirst[0].toUpperCase() + rawFirst.slice(1) : '';
+  const headline = `${greeting}${first ? `, ${first}` : ''}`;
   const summary = [
-    `${greeting}${first ? `, ${first}` : ''}.`,
+    waiting.length ? `Today: ${waiting.join(', ')}.` : 'No follow-ups, departures or payments due today.',
     `${plural(sales.leads ?? 0, 'new lead')} and ${plural(sales.quotes ?? 0, 'quote')} ${period === 'today' ? 'today' : `in the last ${period === 'week' ? '7' : '30'} days`}.`,
     fu.yesterday ? `${plural(fu.yesterday, 'follow-up')} missed yesterday.` : 'No missed follow-ups.',
   ].join(' ');
@@ -153,9 +154,9 @@ export default function DashboardPage() {
       {/* Headline */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[18px] font-semibold text-slate-900">{format(new Date(), 'EEEE, d MMMM')}</p>
-          <h1 className="mt-3 text-[34px] font-semibold leading-[1.1] text-slate-900 sm:text-[44px]">{headline}</h1>
-          <p className="mt-4 max-w-4xl text-[17px] leading-relaxed text-slate-600">{summary}</p>
+          <p className="text-[14.5px] font-medium text-slate-500">{format(new Date(), 'EEEE, d MMMM')}</p>
+          <h1 className="mt-1.5 text-[24px] font-semibold leading-tight text-slate-900 sm:text-[28px]">{headline}</h1>
+          <p className="mt-2 max-w-4xl text-[14.5px] leading-relaxed text-slate-600">{summary}</p>
         </div>
         {can('trips.create') && (
           <Link to="/trips/new" className="btn-primary px-4 py-2.5 text-[14px]"><Plus size={16} /> Add New Query</Link>
@@ -163,7 +164,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Period tabs + live status */}
-      <div className="mt-9 flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/70">
+      <div className="mt-7 flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/70">
         <div className="flex gap-8 pl-0">
           {PERIODS.map(([k, label]) => (
             <button key={k} type="button" onClick={() => setPeriod(k)} data-active={period === k} className="tab-line">
@@ -171,7 +172,7 @@ export default function DashboardPage() {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-5 pb-3 text-[15px]">
+        <div className="flex items-center gap-5 pb-3 text-[13.5px]">
           <span className="text-slate-500">
             <span className={cn('mr-1.5 inline-block h-2 w-2 rounded-full align-middle', paused ? 'bg-slate-300' : 'bg-emerald-500')} />
             <span className={cn('font-medium', paused ? 'text-slate-500' : 'text-emerald-600')}>{paused ? 'Paused' : 'Live'}</span>

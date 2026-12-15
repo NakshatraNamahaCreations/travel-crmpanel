@@ -32,19 +32,22 @@ export const ACTION_LABELS = {
 // Pages under each top menu — mirror of PAGE_SECTIONS on the server, plus the path each page
 // lives at. A "view.<id>" tick shows the page in the menu and lets it open.
 const STAFF = ['sales', 'operations', 'accounts'];
+// Marketing runs the lead side: sources, campaigns, tracking, integrations.
+const MKT = ['marketing'];
+const STAFF_MKT = [...STAFF, ...MKT];
 export const PAGE_SECTIONS = [
   { key: 'trips', label: 'Trips', modules: ['trips', 'quotes', 'imports'], pages: [
-    { id: 'trips', label: 'Trips', to: '/trips', roles: STAFF },
-    { id: 'sales_reports', label: 'Sales Reports', to: '/sales-reports', roles: STAFF },
+    { id: 'trips', label: 'Trips', to: '/trips', roles: STAFF_MKT },
+    { id: 'sales_reports', label: 'Sales Reports', to: '/sales-reports', roles: STAFF_MKT },
     { id: 'trip_plan_requests', label: 'Trip Plan Requests', to: '/trip-plan-requests', roles: STAFF },
   ] },
   { key: 'leads', label: 'Leads', modules: ['leads'], pages: [
-    { id: 'lead_sources', label: 'Lead Sources', to: '/leads/sources', roles: STAFF },
-    { id: 'lead_assignment', label: 'Auto Assignment', to: '/leads/assignment' },
-    { id: 'lead_integrations', label: 'Integrations', to: '/leads/integrations' },
-    { id: 'tracking_links', label: 'Tracking Links', to: '/leads/tracking-links', roles: STAFF },
-    { id: 'utm_capture', label: 'UTM Capture', to: '/leads/capture' },
-    { id: 'lead_setup', label: 'Setup', to: '/leads/setup' },
+    { id: 'lead_sources', label: 'Lead Sources', to: '/leads/sources', roles: STAFF_MKT },
+    { id: 'lead_assignment', label: 'Auto Assignment', roles: MKT, to: '/leads/assignment' },
+    { id: 'lead_integrations', label: 'Integrations', roles: MKT, to: '/leads/integrations' },
+    { id: 'tracking_links', label: 'Tracking Links', to: '/leads/tracking-links', roles: STAFF_MKT },
+    { id: 'utm_capture', label: 'UTM Capture', roles: MKT, to: '/leads/capture' },
+    { id: 'lead_setup', label: 'Setup', roles: MKT, to: '/leads/setup' },
   ] },
   { key: 'bookings', label: 'Bookings', modules: ['bookings'], pages: [
     { id: 'bookings', label: 'All Bookings', to: '/bookings', roles: STAFF },
@@ -71,7 +74,7 @@ export const PAGE_SECTIONS = [
   ] },
   { key: 'whatsapp', label: 'WhatsApp', modules: ['whatsapp'], pages: [
     { id: 'whatsapp_connection', label: 'Connection', to: '/whatsapp/connection' },
-    { id: 'whatsapp_templates', label: 'Message Templates', to: '/whatsapp/templates' },
+    { id: 'whatsapp_templates', label: 'Message Templates', roles: MKT, to: '/whatsapp/templates' },
   ] },
   { key: 'settings', label: 'Settings', modules: ['users', 'settings', 'teams', 'masterdata'], pages: [
     { id: 'users', label: 'Users & Roles', to: '/settings/users' },
@@ -117,6 +120,14 @@ const ROLE_ACTIONS = {
     'activities.create', 'activities.edit', 'activities.delete',
     'masterdata.create', 'masterdata.edit',
     'imports.create',
+  ],
+  // Marketing adds and edits leads, imports lead sheets, and manages lead sources, tracking,
+  // integrations and message templates. Reassigning leads stays with managers unless ticked.
+  marketing: [
+    'trips.create', 'trips.edit',
+    'imports.create',
+    'leads.edit',
+    'whatsapp.create', 'whatsapp.edit',
   ],
   accounts: [
     ...BASE,

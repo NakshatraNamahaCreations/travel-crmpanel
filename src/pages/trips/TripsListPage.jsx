@@ -16,6 +16,20 @@ import { cn } from '../../lib/cn.js';
 import { tripNo, localInputToIso } from '../../lib/format.js';
 
 const PAGE_SIZE = 15;
+// Who a lead is assigned to: initials + name, or an amber "Unassigned" so gaps stand out.
+function AssigneeChip({ user, small = false }) {
+  if (!user?.name) {
+    return <span className={cn('whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700', small ? 'text-[10.5px]' : 'text-xs')}>Unassigned</span>;
+  }
+  const initials = user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={user.email ? `${user.name} · ${user.email}` : user.name}>
+      <span className={cn('grid shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-700', small ? 'h-5 w-5 text-[9px]' : 'h-6 w-6 text-[10px]')}>{initials}</span>
+      <span className={cn('font-medium text-gray-800', small ? 'text-[11.5px]' : 'text-[13px]')}>{user.name}</span>
+    </span>
+  );
+}
+
 const EMPTY_FILTERS = { destinations: [], sources: [], tags: [], salesTeam: null, owners: [], createdAfter: '', createdBefore: '', startAfter: '', startBefore: '' };
 
 function countActive(f) {
@@ -360,6 +374,9 @@ export default function TripsListPage() {
                             </a>
                           )}
                         </p>
+                        <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-gray-500">
+                          Assigned to <AssigneeChip user={q.owner} small />
+                        </div>
                         <p className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-gray-900">
                           <CalendarDays size={13} className="shrink-0 text-gray-400" />
                           {q.startDate ? format(new Date(q.startDate), 'd MMM, yyyy') : 'Flexible'} • {q.nights}N, {q.nights + 1}D
@@ -377,8 +394,7 @@ export default function TripsListPage() {
                       <div className="shrink-0 text-right text-[11.5px] leading-relaxed">
                         <p className="text-gray-500">#{tripNo(q.queryNumber)}{q.referenceId ? ` • ${q.referenceId}` : ''}{q.source?.name ? ` • ${q.source.name}` : ''}</p>
                         <p className="mt-0.5 font-semibold text-gray-800">{TABS.find((t) => t.value === q.status)?.label || q.status}</p>
-                        <p className="text-gray-600">{q.owner?.name || ''}</p>
-                        <p className="text-[10.5px] text-sky-600">{formatDistanceToNow(new Date(q.createdAt), { addSuffix: true })}</p>
+                                                <p className="text-[10.5px] text-sky-600">{formatDistanceToNow(new Date(q.createdAt), { addSuffix: true })}</p>
                         <div className="mt-1 flex justify-end">{kebabMenu(q)}</div>
                       </div>
                     </div>
@@ -421,7 +437,7 @@ export default function TripsListPage() {
                     <th className="px-4 py-3">Id</th>
                     <th className="px-4 py-3">Guest</th>
                     <th className="px-4 py-3">Basic Details</th>
-                    <th className="px-4 py-3">Sales Person</th>
+                    <th className="px-4 py-3">Assigned To</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Tags</th>
                     <th className="px-4 py-3">Follow-up</th>
@@ -458,7 +474,7 @@ export default function TripsListPage() {
                           {' '}• {q.nights}N{q.startDate ? ` • ${format(new Date(q.startDate), 'd MMM')}` : ''}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-gray-600">{q.owner?.name || '—'}</td>
+                      <td className="px-4 py-3"><AssigneeChip user={q.owner} /></td>
                       <td className="px-4 py-3">
                         <span className={cn('whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS_BADGE[q.status])}>
                           {TABS.find((t) => t.value === q.status)?.label || q.status}
