@@ -41,8 +41,6 @@ export default function Sidebar() {
     return n;
   });
 
-  // "Workspace" section can be folded away like the reference design.
-  const [wsOpen, setWsOpen] = useState(true);
 
   const item = (active) => cn(
     'flex items-center gap-3 rounded-lg px-3 py-2 text-[14.5px] transition-colors',
@@ -88,17 +86,11 @@ export default function Sidebar() {
       {/* Menu */}
       <nav className="no-scrollbar flex-1 overflow-y-auto px-3 pb-4 pt-3">
         {!folded && (
-          <button
-            type="button"
-            onClick={() => setWsOpen((v) => !v)}
-            className="mb-2 flex w-full items-center justify-between px-3 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-slate-500 hover:text-slate-700"
-          >
-            Workspace
-            <ChevronDown size={15} className={cn('transition-transform', !wsOpen && '-rotate-90')} />
-          </button>
+          <p className="mb-2 px-3 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-slate-500">Workspace</p>
         )}
 
-        {(wsOpen || folded) && (
+        {(
+
           <div className="space-y-0.5">
             <NavLink to="/" end title="Dashboard" className={({ isActive }) => item(isActive)}>
               <LayoutDashboard size={18} strokeWidth={1.8} className="shrink-0" />
