@@ -5,10 +5,38 @@ import { ArrowLeft, ChevronDown, Hotel, Bus, CalendarDays, StickyNote, ScrollTex
 import { format, addDays } from 'date-fns';
 import toast from 'react-hot-toast';
 import { quotesApi } from '../../api/quotes.js';
+import { destinationsApi } from '../../api/masterData.js';
 import { company } from '../../config/company.js';
 import { tripNo } from '../../lib/format.js';
 import { groupHotelOptions } from '../../lib/pricing.js';
 import InclusionExclusionEditor from './InclusionExclusionEditor.jsx';
+
+// Every saved day from Settings › Destinations ("Kashmir › Srinagar to Gulmarg"), so a day
+// of this quote can be filled from it instead of typed again.
+const titleKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+async function loadDayLibrary() {
+  const all = [];
+  for (let page = 1; page <= 10; page++) {
+    const r = await destinationsApi.list({ page, limit: 100 });
+    all.push(...(r.data || []));
+    if (page >= (r.meta?.totalPages || 1)) break;
+  }
+  const out = [];
+  for (const dest of all) {
+    (dest.itinerary || []).forEach((day, idx) => {
+      if (!day.title && !day.description) return;
+      out.push({ key: `${dest._id}:${idx}`, destId: String(dest._id), destName: dest.name, ...day, title: day.title || `Day ${idx + 1}` });
+    });
+  }
+  return out;
+}
+const fromLibrary = (t) => ({
+  title: t.title || '',
+  subtitle: t.subtitle || '',
+  description: t.description || '',
+  included: [...(t.included || [])],
+  extras: (t.extras || []).map((x) => ({ title: x.title, note: x.note || '' })),
+});
 
 const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 
@@ -107,6 +135,7 @@ export default function CreateItineraryPage() {
   const [exclusions, setExclusions] = useState([]);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const { data: library = [] } = useQuery({ queryKey: ['destination-day-library'], queryFn: loadDayLibrary, staleTime: 60_000 });
 
   useEffect(() => {
     if (!q) return;
@@ -115,7 +144,7 @@ export default function CreateItineraryPage() {
     setDays(Array.from({ length: total }, (_, i) => {
       const d = byNo.get(i + 1) || {};
       const title = d.title && !/^day\s*\d+$/i.test(String(d.title).trim()) ? d.title : '';
-      return { dayNumber: i + 1, title, description: d.description || '', sightseeing: d.sightseeing || '', included: d.included || [] };
+      return { dayNumber: i + 1, title, subtitle: d.subtitle || '', description: d.description || '', sightseeing: d.sightseeing || '', included: d.included || [], extras: d.extras || [] };
     }));
     setInclusions(q.inclusions || []);
     setExclusions(q.exclusions || []);
@@ -129,11 +158,44 @@ export default function CreateItineraryPage() {
   const start = q.startDate ? new Date(q.startDate) : null;
   const setDay = (i, patch) => setDays((ds) => ds.map((d, idx) => (idx === i ? { ...d, ...patch } : d)));
 
+  // Saved days, the trip's own destinations first (they win when two share a title).
+  const tripDestIds = new Set((q.query?.destinations || []).map((d) => String(d?._id || d)));
+  const saved = [...library].sort((a, b) => (tripDestIds.has(b.destId) ? 1 : 0) - (tripDestIds.has(a.destId) ? 1 : 0));
+  const savedGroups = [];
+  for (const t of saved) {
+    let g = savedGroups.find((x) => x.destId === t.destId);
+    if (!g) savedGroups.push((g = { destId: t.destId, name: t.destName, days: [] }));
+    g.days.push(t);
+  }
+  const uniqueTitles = [...new Set(saved.map((t) => t.title))];
+
+  // Pick a saved day: fills title, sub-line, description, "Included" and "+" stops.
+  const pickSaved = (i, key) => {
+    const t = saved.find((x) => x.key === key);
+    if (!t) return;
+    const cur = days[i];
+    const typed = String(cur.description || '').trim();
+    if (typed && typed !== cur.autoDesc && typed !== String(t.description || '').trim()
+      && !window.confirm(`Day ${cur.dayNumber} already has text. Replace it with "${t.title}"?`)) return;
+    setDay(i, { ...fromLibrary(t), autoDesc: String(t.description || '').trim() });
+  };
+  // Typing a title that matches a saved day fills that day's text — unless someone has
+  // already written their own description for it.
+  const setTitle = (i, title) => setDays((ds) => ds.map((d, idx) => {
+    if (idx !== i) return d;
+    const next = { ...d, title };
+    const typed = String(d.description || '').trim();
+    if (typed && typed !== d.autoDesc) return next;
+    const k = titleKey(title);
+    const m = k && saved.find((t) => titleKey(t.title) === k);
+    return m ? { ...next, ...fromLibrary(m), title, autoDesc: String(m.description || '').trim() } : next;
+  }));
+
   const save = async () => {
     setSaving(true);
     try {
       await quotesApi.update(id, {
-        days,
+        days: days.map(({ autoDesc, ...d }) => d),
         inclusions: inclusions.map((t) => t.trim()).filter(Boolean),
         exclusions: exclusions.map((t) => t.trim()).filter(Boolean),
         terms: notes,
@@ -176,6 +238,7 @@ export default function CreateItineraryPage() {
           summary={`${filledDays} of ${days.length} days written${start ? ` · ${format(start, 'd MMM yyyy')} → ${format(addDays(start, Math.max(days.length - 1, 0)), 'd MMM yyyy')}` : ''}`}
           defaultOpen
         >
+          <datalist id="saved-day-titles">{uniqueTitles.map((t) => <option key={t} value={t} />)}</datalist>
           <ol className="relative space-y-5">
             {days.map((d, i) => {
               const dt = start ? addDays(start, i) : null;
@@ -195,11 +258,26 @@ export default function CreateItineraryPage() {
                   </div>
 
                   <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white p-3 sm:p-4 shadow-[0_1px_0_rgba(15,23,42,0.03)]">
+                    {savedGroups.length > 0 && (
+                      <div className="mb-4 flex flex-col gap-1.5 rounded-lg border border-brand-100 bg-brand-50/50 p-2.5 sm:flex-row sm:items-center sm:gap-3">
+                        <label htmlFor={`saved-${d.dayNumber}`} className="shrink-0 text-xs font-semibold text-brand-800">Pick from saved itinerary</label>
+                        <select id={`saved-${d.dayNumber}`} className="input h-9 flex-1 py-1 text-sm" value="" onChange={(e) => pickSaved(i, e.target.value)}>
+                          <option value="">Choose a day — e.g. Srinagar to Gulmarg…</option>
+                          {savedGroups.map((g) => (
+                            <optgroup key={g.destId} label={g.name}>
+                              {g.days.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}
+                            </optgroup>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <div className="grid gap-4 lg:grid-cols-[1fr_1.5fr]">
                       <div className="space-y-3">
                         <div>
                           <label className="label">Title</label>
-                          <input className="input" placeholder="e.g. Arrival in Srinagar" value={d.title} onChange={(e) => setDay(i, { title: e.target.value })} />
+                          <input className="input" list="saved-day-titles" placeholder="e.g. Arrival in Srinagar" value={d.title} onChange={(e) => setTitle(i, e.target.value)} />
+                          {d.subtitle && <p className="mt-1 truncate text-[11px] text-slate-500">{d.subtitle}</p>}
+                          {d.extras?.length > 0 && <p className="mt-0.5 truncate text-[11px] text-slate-500">+ {d.extras.map((x) => x.title).join(' · ')}</p>}
                         </div>
                         <div>
                           <label className="label">Sightseeing <span className="label-optional">optional</span></label>
