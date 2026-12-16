@@ -183,6 +183,9 @@ export default function QuotationTemplatePage() {
       sections: { ...(q.sections || {}) },
       font: q.font || 'default',
       flow: q.flow || 'pages',
+      // Off unless the company switches it on: a fixed % can contradict its payment terms.
+      advanceShow: q.advance?.show === true,
+      advancePercent: q.advance?.percent || 50,
     };
     setDraft(seeded);
     setBaseline(JSON.stringify(seeded));
@@ -279,6 +282,7 @@ export default function QuotationTemplatePage() {
         sections: draft.sections,
         font: draft.font,
         flow: draft.flow,
+        advance: { show: draft.advanceShow, percent: Number(draft.advancePercent) || 50 },
   });
 
   const loadDefaultTerms = () => {
@@ -405,6 +409,41 @@ export default function QuotationTemplatePage() {
                 Faint repeating text behind each page. Leave empty to use your company name.
               </span>
             </div>}
+        </div>
+
+        {/* Advance line under the price — optional, off by default. */}
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          <label className="flex items-start gap-2.5">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={draft.advanceShow}
+              disabled={!canEdit}
+              onChange={(e) => set({ advanceShow: e.target.checked })}
+            />
+            <span>
+              <b className="block text-[13px] font-semibold text-slate-900">Show &ldquo;Advance to confirm booking&rdquo; under the price</b>
+              <span className="block text-[12px] text-slate-500">
+                Off by default. Turn it on only if the amount matches your payment terms; otherwise the
+                guest sees one figure here and another in your terms.
+              </span>
+            </span>
+          </label>
+          {draft.advanceShow && (
+            <label className="ml-6 mt-2.5 flex items-center gap-2 text-[13px] text-slate-700">
+              Advance
+              <input
+                type="number"
+                min="1"
+                max="100"
+                className="input w-24"
+                value={draft.advancePercent}
+                disabled={!canEdit}
+                onChange={(e) => set({ advancePercent: e.target.value })}
+              />
+              % of the total package cost
+            </label>
+          )}
         </div>
       </div>
 
