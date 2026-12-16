@@ -47,6 +47,7 @@ const TABS = [
   { value: 'past', label: 'Past Trips' },
   { value: 'canceled', label: 'Canceled' },
   { value: 'dropped', label: 'Dropped' },
+  { value: 'dead', label: 'Dead Leads' },
   { value: 'all', label: 'All' },
 ];
 
@@ -67,6 +68,7 @@ const STATUS_BADGE = {
   past: 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200',
   canceled: 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200',
   dropped: 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200',
+  dead: 'bg-zinc-100 text-zinc-600 ring-1 ring-inset ring-zinc-300',
 };
 
 export default function TripsListPage() {

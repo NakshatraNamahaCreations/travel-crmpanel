@@ -16,6 +16,9 @@ export const queriesApi = {
   update: (id, payload) => api.put(`/queries/${id}`, payload).then((r) => r.data.data),
   setStatus: (id, status, lostReason, reminderOn) =>
     api.patch(`/queries/${id}/status`, { status, lostReason, reminderOn }).then((r) => r.data.data),
+  // Into Dead Leads (with a reason) or back out of it; the comment is required either way.
+  moveDead: (id, { status, deadReason, comment }) =>
+    api.patch(`/queries/${id}/status`, { status, deadReason, comment }).then((r) => r.data.data),
   remove: (id) => api.delete(`/queries/${id}`).then((r) => r.data.data),
   // What the company's next trip reference will be — a look, not a claim on it.
   nextReference: () => api.get('/queries/next-reference').then((r) => r.data.data.referenceId),

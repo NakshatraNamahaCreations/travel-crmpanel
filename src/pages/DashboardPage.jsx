@@ -31,6 +31,7 @@ const STAGES = [
   { value: 'past', label: 'Past Trips', bar: 'bg-slate-400' },
   { value: 'canceled', label: 'Canceled', bar: 'bg-rose-400' },
   { value: 'dropped', label: 'Dropped', bar: 'bg-rose-300' },
+  { value: 'dead', label: 'Dead Leads', bar: 'bg-zinc-400' },
 ];
 const STATUS_PILL = {
   new_query: 'bg-blue-50 text-blue-700 ring-blue-200',

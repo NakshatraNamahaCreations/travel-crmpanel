@@ -32,7 +32,11 @@ import DocsVouchers from '../../components/trips/DocsVouchers.jsx';
 import SendWhatsAppModal from '../../components/trips/SendWhatsAppModal.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
 
-const TERMINAL_LABEL = { canceled: 'Canceled', dropped: 'Dropped' };
+const TERMINAL_LABEL = { canceled: 'Canceled', dropped: 'Dropped', dead: 'Dead Lead' };
+const DEAD_REASONS = [
+  { value: 'not_answered', label: 'Not Answered' },
+  { value: 'not_interested', label: 'Not Interested' },
+];
 // Drop is allowed before conversion; Cancel only after.
 const BEFORE_CONVERT = ['new_query', 'in_progress'];
 const AFTER_CONVERT = ['converted', 'on_trip'];
@@ -139,6 +143,78 @@ function LostModal({ mode, onClose, onConfirm, pending }) {
   );
 }
 
+// Move a lead into Dead Leads (guest not answering / not interested) or bring it back.
+// The comment is required both ways, so the notes later show why and who.
+function DeadLeadModal({ mode, onClose, onConfirm, pending }) {
+  const [reason, setReason] = useState('');
+  const [comment, setComment] = useState('');
+  const [backTo, setBackTo] = useState('new_query');
+  const toDead = mode === 'to_dead';
+  useEffect(() => { setReason(''); setComment(''); setBackTo('new_query'); }, [mode]);
+  const submit = () => {
+    if (toDead && !reason) return toast.error('Choose a reason: Not Answered or Not Interested');
+    if (comment.trim().length < 3) return toast.error('A comment is required');
+    onConfirm(toDead
+      ? { status: 'dead', deadReason: reason, comment: comment.trim() }
+      : { status: backTo, comment: comment.trim() });
+  };
+  return (
+    <Modal open={!!mode} onClose={onClose} title={toDead ? 'Move to Dead Leads' : 'Move back from Dead Leads'} width="max-w-lg">
+      <div className="space-y-4">
+        <p className="text-sm text-slate-600">
+          {toDead
+            ? 'The lead leaves New Query and goes to the Dead Leads tab. Your comment is saved in the lead’s notes.'
+            : 'The lead goes back to the working list. Your comment is saved in the lead’s notes.'}
+        </p>
+        {toDead ? (
+          <div>
+            <label className="label">Reason <span className="text-red-500">*</span></label>
+            <div className="grid grid-cols-2 gap-2">
+              {DEAD_REASONS.map((r) => (
+                <button
+                  key={r.value}
+                  type="button"
+                  onClick={() => setReason(r.value)}
+                  className={cn(
+                    'rounded-lg border px-3 py-2.5 text-sm font-medium transition',
+                    reason === r.value ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                  )}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div>
+            <label className="label">Move to</label>
+            <select className="input" value={backTo} onChange={(e) => setBackTo(e.target.value)}>
+              <option value="new_query">New Query</option>
+              <option value="in_progress">In Progress</option>
+            </select>
+          </div>
+        )}
+        <div>
+          <label className="label">Comment <span className="text-red-500">*</span></label>
+          <textarea
+            rows={3}
+            className="input"
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder={toDead ? 'e.g. Called 3 times on 15 Dec, phone switched off' : 'e.g. Guest called back, wants a quote for March'}
+          />
+        </div>
+        <div className="flex justify-end gap-2">
+          <button onClick={onClose} className="btn-secondary">Back</button>
+          <button onClick={submit} disabled={pending} className="btn-primary">
+            {pending ? 'Saving…' : toDead ? 'Move to Dead Leads' : 'Move back'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function AddCommentModal({ open, onClose, onSave, pending }) {
   const [body, setBody] = useState('');
   const [actionable, setActionable] = useState(true);
@@ -183,6 +259,7 @@ const STATUS_BADGE = {
   new_query: 'bg-blue-50 text-blue-700', in_progress: 'bg-amber-50 text-amber-700',
   converted: 'bg-green-50 text-green-700', on_trip: 'bg-purple-50 text-purple-700',
   past: 'bg-gray-100 text-gray-600', canceled: 'bg-red-50 text-red-700', dropped: 'bg-red-50 text-red-700',
+  dead: 'bg-zinc-100 text-zinc-600',
 };
 const ALL_LABEL = {
   new_query: 'New Query', in_progress: 'In Progress', converted: 'Converted',
@@ -199,6 +276,7 @@ export default function QueryDetailPage() {
   const confirm = useConfirm();
   const [tab, setTab] = useState('basic');
   const [lostMode, setLostMode] = useState(null);
+  const [deadMode, setDeadMode] = useState(null); // 'to_dead' | 'from_dead' | null
   const [commentOpen, setCommentOpen] = useState(false);
   const [waOpen, setWaOpen] = useState(false);
   const [shareQuoteId, setShareQuoteId] = useState(null);
@@ -223,6 +301,14 @@ const lostMut = useMutation({
       if (c?.trim()) await commentsApi.create({ query: id, body: `${lostMode === 'canceled' ? 'Cancelled' : 'Dropped'}: ${c}` });
     },
     onSuccess: () => { toast.success(lostMode === 'canceled' ? 'Trip cancelled' : 'Query dropped'); setLostMode(null); refresh(); refreshComments(); },
+    onError: (e) => toast.error(e.message),
+  });
+  const deadMut = useMutation({
+    mutationFn: (payload) => queriesApi.moveDead(id, payload),
+    onSuccess: (_, payload) => {
+      toast.success(payload.status === 'dead' ? 'Moved to Dead Leads' : 'Lead moved back');
+      setDeadMode(null); refresh(); refreshComments();
+    },
     onError: (e) => toast.error(e.message),
   });
   const addCommentMut = useMutation({
@@ -290,6 +376,23 @@ const lostMut = useMutation({
               <p className="text-sm font-medium text-gray-700">{q.owner?.name || 'Not set'}</p>
             </div>
             <div className="flex items-center gap-2">
+              {BEFORE_CONVERT.includes(q.status) && (
+                <button
+                  onClick={() => setDeadMode('to_dead')}
+                  title="Guest not answering or not interested"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                >
+                  <Ban size={14} /> Dead Lead
+                </button>
+              )}
+              {q.status === 'dead' && (
+                <button
+                  onClick={() => setDeadMode('from_dead')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-100"
+                >
+                  <ArrowLeft size={14} /> Move back
+                </button>
+              )}
               <button
                 onClick={() => setWaOpen(true)}
                 title="Send a WhatsApp template message to this guest"
@@ -331,6 +434,7 @@ const lostMut = useMutation({
         {activeTab === 'activities' && <ActivitiesTab id={id} />}
       </div>
 
+      <DeadLeadModal mode={deadMode} onClose={() => setDeadMode(null)} onConfirm={(d) => deadMut.mutate(d)} pending={deadMut.isPending} />
       <LostModal mode={lostMode} onClose={() => setLostMode(null)} onConfirm={(d) => lostMut.mutate(d)} pending={lostMut.isPending} />
       <AddCommentModal open={commentOpen} onClose={() => setCommentOpen(false)} onSave={(d) => addCommentMut.mutate(d)} pending={addCommentMut.isPending} />
       <SharePackageModal quoteId={shareQuoteId} open={!!shareQuoteId} onClose={() => setShareQuoteId(null)} />
