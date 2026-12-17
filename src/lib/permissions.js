@@ -73,7 +73,7 @@ export const PAGE_SECTIONS = [
     { id: 'activity_prices', label: 'Travel Activity Prices', to: '/services/activity-prices', roles: ['operations'] },
   ] },
   { key: 'whatsapp', label: 'WhatsApp', modules: ['whatsapp'], pages: [
-    { id: 'whatsapp_connection', label: 'Connection', to: '/whatsapp/connection' },
+    { id: 'whatsapp_connection', label: 'Connection', roles: STAFF_MKT, to: '/whatsapp/connection' },
     { id: 'whatsapp_templates', label: 'Message Templates', roles: MKT, to: '/whatsapp/templates' },
   ] },
   { key: 'settings', label: 'Settings', modules: ['users', 'settings', 'teams', 'masterdata'], pages: [

@@ -273,7 +273,7 @@ export default function App() {
         <Route path="/settings/inclusions-exclusions" element={<ProtectedRoute roles={['admin', 'manager']} perms={['masterdata.create', 'masterdata.edit', 'masterdata.delete']}><InclusionsExclusionsPage /></ProtectedRoute>} />
         <Route path="/settings/profile" element={<ProfilePage />} />
         <Route path="/tasks" element={<TasksPage />} />
-        <Route path="/whatsapp/connection" element={<ProtectedRoute roles={["admin", "manager"]} perms={['whatsapp.create', 'whatsapp.edit', 'whatsapp.delete']}><WhatsappConnectionPage /></ProtectedRoute>} />
+        <Route path="/whatsapp/connection" element={<ProtectedRoute roles={["admin", "manager", "sales", "operations", "accounts", "marketing"]}><WhatsappConnectionPage /></ProtectedRoute>} />
         <Route path="/whatsapp/templates" element={<ProtectedRoute roles={["admin", "manager"]} perms={['whatsapp.create', 'whatsapp.edit', 'whatsapp.delete']}><WhatsappTemplatesPage /></ProtectedRoute>} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/whats-new" element={<Placeholder title="What's New" />} />

@@ -34,8 +34,9 @@ function prettyPhone(phone) {
 export default function WhatsappConnectionPage() {
   const { user, organization, can } = useAuth();
   const queryClient = useQueryClient();
-  // Mirrors the server's gate: linking the company number takes whatsapp.edit.
-  const canEdit = user?.role === 'owner' || can('whatsapp.edit');
+  // Admins link the company number (needs whatsapp.edit); every other user links their own.
+  const isAdmin = user?.role === 'admin' || user?.role === 'owner';
+  const canEdit = !isAdmin || user?.role === 'owner' || can('whatsapp.edit');
   const [showQr, setShowQr] = useState(false);
 
   const { data: state, isLoading, error } = useQuery({
@@ -100,6 +101,7 @@ export default function WhatsappConnectionPage() {
     onError: (e) => toast.error(e.response?.data?.message || e.message || 'Could not remove the connection'),
   });
 
+  const personal = state?.scope === 'personal';
   const busy = connectMutation.isPending || disconnectMutation.isPending || removeMutation.isPending;
 
   if (isLoading) {
@@ -124,10 +126,11 @@ export default function WhatsappConnectionPage() {
   return (
     <div className="p-6">
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-900">WhatsApp Connection</h1>
+        <h1 className="text-xl font-semibold text-gray-900">{personal ? 'Your WhatsApp' : 'Company WhatsApp'}</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Link {organization?.name || 'your company'}&rsquo;s own WhatsApp number. Every message this CRM
-          sends to your guests will come from the number you link here.
+          {personal
+            ? <>Link your own WhatsApp number. Messages you send to guests from the CRM will go from this number.</>
+            : <>Link {organization?.name || 'your company'}&rsquo;s WhatsApp number. Automatic messages, and messages from any user who has not linked their own number, go from this number.</>}
         </p>
       </div>
 
@@ -207,10 +210,37 @@ export default function WhatsappConnectionPage() {
 
             {!canEdit && (
               <p className="mt-4 text-sm text-gray-500">
-                You can see the connection but not change it. Ask an administrator to link or unlink the number.
+                You can see the company connection but not change it. Ask an administrator to link or unlink the company number.
               </p>
             )}
           </div>
+
+          {personal && !connected && (
+            <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+              <Smartphone size={16} className="mt-0.5 shrink-0" />
+              <span>
+                {state?.company?.connected
+                  ? <>Until you link your number, your messages go from the company number{state.company.phone ? <> ({prettyPhone(state.company.phone)})</> : null}.</>
+                  : <>No number is linked yet, for you or the company. Link yours to send messages.</>}
+              </span>
+            </div>
+          )}
+
+          {!personal && state?.team?.length > 0 && (
+            <div className="rounded-lg border border-gray-200 bg-white p-5">
+              <div className="mb-3 font-medium text-gray-900">Team members&rsquo; WhatsApp</div>
+              <ul className="divide-y divide-gray-100">
+                {state.team.map((m, i) => (
+                  <li key={i} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span className="text-gray-900">{m.name} <span className="text-gray-400 capitalize">· {m.role}</span></span>
+                    <span className={m.connected ? 'text-green-700' : 'text-gray-400'}>
+                      {m.connected ? prettyPhone(m.phone) || 'Connected' : 'Not connected'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* QR panel */}
           {showQr && !connected && (
