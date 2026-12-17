@@ -13,7 +13,9 @@ export const company = {
   website: '',
 
   // Share-package (WhatsApp / Email) booking-link settings
-  paymentBaseUrl: 'https://u.payu.in/PAYUMN',
+  // The company's own payment link, when it has one. Left empty: the old PayU address was a
+  // placeholder that opened nothing, so messages carried a dead 'Book Now' link.
+  paymentBaseUrl: '',
   firstInstalmentPercent: 30, // % shown as the "Pay just …" first instalment in share messages
 
   // Bank accounts shown in the Log Payment modal (debit/credit account picker) — filled

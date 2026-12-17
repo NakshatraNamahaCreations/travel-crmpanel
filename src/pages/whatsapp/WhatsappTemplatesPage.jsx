@@ -25,8 +25,8 @@ const DOC_KINDS = [
 const SAMPLE_CTX = {
   query: {
     queryNumber: 1042,
-    guest: { salutation: 'Mr.', name: 'Arjun Mehta', email: 'arjun.mehta@example.com', phones: [{ countryCode: '91', number: '9840012121', isPrimary: true }] },
-    destinations: [{ name: 'Maldives' }],
+    guest: { salutation: '', name: 'Customer Name', email: 'customer@email.com', phones: [{ countryCode: '91', number: '9XXXXXXXXX', isPrimary: true }] },
+    destinations: [{ name: 'Destination' }],
     startDate: new Date(Date.now() + 21 * 864e5),
     nights: 4,
     pax: { adults: 2, children: [{ age: 8 }] },
@@ -37,20 +37,21 @@ const SAMPLE_CTX = {
     pricing: { total: 284500 },
     selectedPackageIndex: 0,
     packages: [{
-      name: 'Maldives Honeymoon Escape',
+      name: 'Package Name',
       sellingPrice: 284500,
-      hotels: [{ hotelName: 'Coral Bay Water Villas' }, { hotelName: 'Azure Sands Maldives' }],
-      activities: [{ name: 'Malé to Maafushi Transfer', ticketType: 'Shared Speedboat' }],
+      hotels: [{ hotelName: 'Hotel Name' }],
+      activities: [{ name: 'Transfer', ticketType: '' }],
     }],
   },
   booking: { bookingNumber: 7100042, totalAmount: 284500, paidAmount: 71125 },
   installment: { installmentNumber: 3800021, amount: 213375, paidAmount: 71125, paidOn: new Date(), dueDate: new Date(Date.now() + 7 * 864e5) },
   invoice: { invoiceNumber: 118, invoiceDate: new Date(), amount: 74681 },
+  // Real links are made when the message is sent; the preview only marks where they go.
   links: {
-    quotation_link: 'https://example.com/q/ab12cd', booking_link: 'https://example.com/b/ef34gh',
-    receipt_link: 'https://example.com/r/ij56kl', invoice_link: 'https://example.com/i/mn78op',
-    document_link: 'https://example.com/d/qr90st', payment_link: 'https://example.com/pay/uv12wx',
-    review_link: 'https://example.com/review',
+    quotation_link: '[quotation link]', booking_link: '[booking link]',
+    receipt_link: '[receipt link]', invoice_link: '[invoice link]',
+    document_link: '[documents link]', payment_link: '[payment link]',
+    review_link: '[review link]',
   },
 };
 

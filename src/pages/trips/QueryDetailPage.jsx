@@ -445,7 +445,7 @@ const lostMut = useMutation({
             quote: fullQuote,
             // Document links (quotation / voucher) are minted by the modal as
             // public tokenised URLs; only the payment link is built here.
-            links: { payment: `${company.paymentBaseUrl}/${fullQuote?.quoteNumber || q.queryNumber || ''}` },
+            links: company.paymentBaseUrl ? { payment: company.paymentBaseUrl } : {},
           }}
           // Preselect the template that matches where the trip is right now.
           defaultKey={isBooked ? 'package_confirmed' : 'quotation_sent'}
@@ -2103,7 +2103,7 @@ function PaymentsSection({ id, bookingId, totalAmount, query, quote }) {
             quote,
             installment: wa.installment,
             // Same PayU pattern the Share Package email/WhatsApp already uses.
-            links: { payment: `${company.paymentBaseUrl}/${quote?.quoteNumber || query?.queryNumber || ''}` },
+            links: company.paymentBaseUrl ? { payment: company.paymentBaseUrl } : {},
           }}
           defaultKey={wa.templateKey}
           onClose={() => setWa(null)}

@@ -41,7 +41,7 @@ function similarHotels(packages, currentIndex, firstNight) {
 }
 
 // "IRT (Irshad Travels)" when the company has a short code, else just its name.
-const brandLine = () => (company.shortName && company.shortName !== company.name ? `${company.shortName} (${company.name})` : company.name);
+const brandLine = () => company.name;
 
 // What a day includes (Breakfast, Transfer…), chosen on the Create Itinerary page.
 const includedOf = (d) => (Array.isArray(d?.included) ? d.included : []).map((s) => String(s || '').trim()).filter(Boolean);
@@ -49,7 +49,8 @@ const includedHtml = (d) => (includedOf(d).length
   ? `<div style="color:#047857;font-size:12px;margin-top:3px"><b>Included:</b> ${includedOf(d).map((s) => `&#10003; ${esc(s)}`).join(' &nbsp; ')}</div>`
   : '');
 
-const bookingLink = (q, i) => `${company.paymentBaseUrl}/${q.quoteNumber || q.query?.queryNumber || ''}${i + 1}`;
+// A real payment link only — no made-up gateway address that opens nothing.
+const bookingLink = () => company.paymentBaseUrl || '';
 const firstInstalment = (pkg) => Math.round(((pkg.sellingPrice || 0) * company.firstInstalmentPercent) / 100);
 
 function basics(q) {
@@ -64,7 +65,7 @@ function basics(q) {
     days: nights + 1,
     adults: q.pax?.adults || 0,
     children: q.pax?.children?.length || 0,
-    dest: (q.query?.destinations || []).map((d) => d.name).join(', ') || 'Maldives',
+    dest: (q.query?.destinations || []).map((d) => d.name).join(', ') || 'Holiday',
     packages: q.packages || [],
     cur: q.currency || 'INR',
   };
@@ -77,7 +78,7 @@ export function buildWhatsAppText(q, { hideTotalPrice = false, includeItinerary 
   const L = [];
 
   L.push(`Hi ${b.guestName},`, '');
-  L.push(`Greetings from ${company.shortName || company.name}.`, '');
+  L.push(`Greetings from ${company.name}.`, '');
   L.push('Thank you for your query with us. As per your requirements, following are the package details:', '');
   L.push(`*Trip ID ${tripNo(q.query?.queryNumber)}* (${b.packages.length} Package ${b.packages.length === 1 ? 'Category/Option' : 'Categories/Options'})`, '');
   L.push(`*${b.dest} Trip*`);
@@ -89,10 +90,11 @@ export function buildWhatsAppText(q, { hideTotalPrice = false, includeItinerary 
     if (!hideTotalPrice) {
       L.push(`Total Price (${b.cur}): *${inr(pkg.sellingPrice)} /-* ${pkg.taxApplied ? `(inc. ${pkg.taxName || 'GST'})` : '(exc. GST)'}`);
     }
-    L.push(`👉 Book Now: ${bookingLink(q, i)}`);
+    if (bookingLink()) L.push(`👉 Book Now: ${bookingLink()}`);
     // The instalment is an amount too: a message sent without prices must not carry it.
     if (!hideTotalPrice) L.push(`Pay Just ${b.cur} ${inr(firstInstalment(pkg))} as First instalment`);
-    L.push('_Multiple Payments Options (UPI, DC, CC, NB etc.)_', '');
+    if (bookingLink()) L.push('_Multiple Payments Options (UPI, DC, CC, NB etc.)_');
+    L.push('');
 
     L.push('🏨 *Hotels*');
     const primaries = (pkg.hotels || []).filter((h) => !h.isAlternative);
@@ -245,7 +247,7 @@ export function buildEmailHtml(q, { removeItinerary = false, removeTerms = false
       out.push(`<tr><td style="background:#fef9c3;color:#854d0e;font-weight:700;padding:7px 10px">Prices (${b.cur})</td></tr>`);
       out.push(`<tr><td style="padding:6px 10px;font-size:13px"><b>Total: ${inr(pkg.sellingPrice)} /-</b> ${pkg.taxApplied ? `(including ${esc(pkg.taxName || 'GST')})` : '(excluding GST)'}</td></tr>`);
     }
-    out.push(`<tr><td style="padding:8px 10px"><a href="${bookingLink(q, i)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;font-weight:700;padding:8px 14px;border-radius:6px;font-size:12px">${hidePrices ? 'Book Now ▸' : `Book Now ▸ Pay Just ${inr(firstInstalment(pkg))} as First Instalment`}</a><div style="color:#6b7280;font-size:11px;margin-top:4px">Multiple Payments Options (UPI, DC, CC, NB etc.)</div></td></tr>`);
+    if (bookingLink()) out.push(`<tr><td style="padding:8px 10px"><a href="${bookingLink()}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;font-weight:700;padding:8px 14px;border-radius:6px;font-size:12px">${hidePrices ? 'Book Now ▸' : `Book Now ▸ Pay Just ${inr(firstInstalment(pkg))} as First Instalment`}</a><div style="color:#6b7280;font-size:11px;margin-top:4px">Multiple Payments Options (UPI, DC, CC, NB etc.)</div></td></tr>`);
     out.push('</table>');
   });
 

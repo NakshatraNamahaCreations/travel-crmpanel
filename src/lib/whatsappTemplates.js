@@ -35,7 +35,7 @@ const duration = (q, quote) => {
   return `${n} Night${n === 1 ? '' : 's'} / ${n + 1} Day${n === 1 ? '' : 's'}`;
 };
 const pkgName = (quote) => quote?.packages?.[quote?.selectedPackageIndex || 0]?.name
-  || quote?.packages?.[0]?.name || 'Maldives Holiday Package';
+  || quote?.packages?.[0]?.name || 'Holiday Package';
 const pkgValue = (quote) => quote?.pricing?.total
   || quote?.packages?.[quote?.selectedPackageIndex || 0]?.sellingPrice || 0;
 
@@ -61,13 +61,13 @@ export const WHATSAPP_TEMPLATES = [
     name: 'quotation_sent',
     stage: 'quote',
     get body() {
-      return `🏝️ *Your Maldives Holiday Quotation Is Ready*
+      return `🏝️ *Your Holiday Quotation Is Ready*
 
 Hi {{customer_name}} 👋
 
-Thank you for choosing ${company.shortName || company.name}.
+Thank you for choosing ${company.name}.
 
-Your customized Maldives holiday quotation is ready:
+Your customized holiday quotation is ready:
 
 📅 Travel dates: {{travel_dates}}
 👨‍👩‍👧‍👦 Travellers: {{traveller_count}}
@@ -123,7 +123,7 @@ You'll receive a customized quotation shortly. For anything urgent, ${company.ph
 
 Hi {{customer_name}} 👋
 
-Just checking in regarding your ${company.shortName || company.name} holiday quotation for {{travel_dates}}. 🏝️
+Just checking in regarding your ${company.name} holiday quotation for {{travel_dates}}. 🏝️
 
 If you'd like changes to hotels, itinerary, activities, duration or budget, our team will be happy to customize it.
 
@@ -147,7 +147,7 @@ If everything looks good, reply "APPROVE" and we'll take you through the next st
 
 Hi {{customer_name}} 👋
 
-Your ${company.shortName || company.name} package has been approved and is ready for booking.
+Your ${company.name} package has been approved and is ready for booking.
 
 💰 Amount payable: ₹{{payment_amount}}
 
@@ -172,7 +172,7 @@ Once payment is received, we'll proceed with the hotel, ferry and travel arrange
 
 Hi {{customer_name}},
 
-Thank you for your payment towards your ${company.shortName || company.name} holiday package.
+Thank you for your payment towards your ${company.name} holiday package.
 
 💰 Amount received: ₹{{amount}}
 🧾 Receipt No.: {{receipt_number}}
@@ -196,7 +196,7 @@ Your booking arrangements will continue as planned. 🏝️`;
     name: 'next_instalment_reminder',
     stage: 'payment',
     get body() {
-      return `🏝️ *Next Instalment Reminder – ${company.shortName || company.name}*
+      return `🏝️ *Next Instalment Reminder – ${company.name}*
 
 Hi {{customer_name}},
 
@@ -224,7 +224,7 @@ If you've already paid, simply share the payment reference with us.`;
     name: 'instalment_overdue',
     stage: 'payment',
     get body() {
-      return `⏰ *Payment Reminder – ${company.shortName || company.name}*
+      return `⏰ *Payment Reminder – ${company.name}*
 
 Hi {{customer_name}},
 
@@ -255,7 +255,7 @@ Hotels and transfers are held only until this payment clears, so please complete
 
 Hi {{customer_name}},
 
-We've received the full payment for your Maldives holiday package. There is nothing further pending. 🎉
+We've received the full payment for your holiday package. There is nothing further pending. 🎉
 
 💰 Total paid: ₹{{amount_paid}}
 🧾 Booking No.: {{booking_no}}
@@ -280,7 +280,7 @@ Your travel documents will reach you shortly before departure. 🏝️`,
 
 Hi {{customer_name}},
 
-Your proforma invoice for the Maldives holiday package is ready.
+Your proforma invoice for the holiday package is ready.
 
 Invoice No.: {{invoice_number}}
 Invoice Date: {{invoice_date}}
@@ -307,7 +307,7 @@ This is a proforma for your approval — the tax invoice follows once payment is
 
 Hi {{customer_name}},
 
-Your GST Invoice for your Maldives holiday package has been generated.
+Your GST Invoice for your holiday package has been generated.
 
 Invoice No.: {{invoice_number}}
 Invoice Date: {{invoice_date}}
@@ -331,11 +331,11 @@ Please keep this invoice for your records.`,
     name: 'package_confirmed',
     stage: 'booking',
     get body() {
-      return `🎉 *Your Maldives Holiday Is Confirmed!*
+      return `🎉 *Your Holiday Is Confirmed!*
 
 Hi {{customer_name}},
 
-We're happy to officially confirm your ${company.shortName || company.name} holiday package.
+We're happy to officially confirm your ${company.name} holiday package.
 
 🏝️ Package: {{package_name}}
 📅 Travel dates: {{travel_dates}}
@@ -361,7 +361,7 @@ We're happy to officially confirm your ${company.shortName || company.name} holi
     label: 'Final Travel Documents',
     name: 'travel_documents',
     stage: 'booking',
-    body: `🏝️ *Your Maldives Travel Documents Are Ready!*
+    body: `🏝️ *Your Travel Documents Are Ready!*
 
 Hi {{customer_name}},
 
@@ -382,7 +382,7 @@ Please keep these accessible during your trip. Our local team will assist you th
     stage: 'booking',
     needs: { kind: 'voucher', as: 'documents' },
     get body() {
-      return `✈️ *Your Maldives Trip Starts Soon!*
+      return `✈️ *Your Trip Starts Soon!*
 
 Hi {{customer_name}},
 
@@ -411,11 +411,11 @@ Please carry a valid photo ID for every traveller and keep your documents handy.
     name: 'post_trip_review',
     stage: 'booking',
     get body() {
-      return `❤️ *We Hope You Had an Amazing Maldives Journey*
+      return `❤️ *We Hope You Had an Amazing Journey*
 
 Hi {{customer_name}},
 
-We hope you had a wonderful time exploring the Maldives with ${company.shortName || company.name}. 🏝️🌊
+We hope you had a wonderful time travelling with ${company.name}. 🏝️🌊
 
 If you enjoyed your experience, we'd truly appreciate a review.
 

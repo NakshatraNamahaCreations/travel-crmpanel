@@ -152,7 +152,7 @@ export default function QuoteBuilderPage({ mode }) {
   const parentId = isEdit ? existing?.query?._id : queryId;
   const trip = isEdit ? existing?.query : query;
   const tripGuest = [trip?.guest?.salutation, trip?.guest?.name].filter(Boolean).join(' ') || 'Guest';
-  const tripDest = (trip?.destinations || []).map((d) => d.name).join(', ') || 'Maldives';
+  const tripDest = (trip?.destinations || []).map((d) => d.name).join(', ') || '—';
 
   const selPkg = form.packages[form.selectedPackageIndex] || form.packages[0];
   const selComputed = computed[form.selectedPackageIndex] || computed[0];
