@@ -235,7 +235,7 @@ export default function TripsListPage() {
                 <Plus size={15} /> Add New Query
               </Link>
             )}
-            {can('trips.create') && <Link to="/trips/upload" className="btn-secondary whitespace-nowrap text-sm"><Upload size={14} /> Import</Link>}
+            {can('imports.create') && <Link to="/trips/upload" className="btn-secondary whitespace-nowrap text-sm"><Upload size={14} /> Import</Link>}
             <ExportMenu params={() => ({ status, search: debounced, sort, ...filterParams() })} small />
           </div>
         </div>
@@ -286,7 +286,7 @@ export default function TripsListPage() {
             </button>
           </div>
           <ExportMenu params={() => ({ status, search: debounced, sort, ...filterParams() })} />
-          {can('trips.create') && <Link to="/trips/upload" className="btn-secondary whitespace-nowrap"><Upload size={16} /> Import</Link>}
+          {can('imports.create') && <Link to="/trips/upload" className="btn-secondary whitespace-nowrap"><Upload size={16} /> Import</Link>}
           {can('trips.create') && (
             <Link to="/trips/new" className="btn-primary whitespace-nowrap">
               <Plus size={16} /> Add New Query

@@ -57,7 +57,7 @@ export default function NewQueryPage() {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEdit = !!id;
-  const { user, hasRole } = useAuth();
+  const { user, hasRole, can } = useAuth();
   // Only an admin may mint a new tag — the API enforces it, and showing the "Add …" row to
   // everyone else would just offer a button that answers 403. Selecting existing tags is
   // open to every role.
@@ -236,9 +236,11 @@ export default function NewQueryPage() {
           <span className="text-gray-400">/</span>
           <span className="text-gray-500">{isEdit ? `#${tripNo(existing?.queryNumber)}` : 'New Query'}</span>
         </div>
-        <Link to="/trips/upload" className="btn-secondary text-sm">
-          <FileDown size={15} /> Upload Via CSV
-        </Link>
+        {can('imports.create') && (
+          <Link to="/trips/upload" className="btn-secondary text-sm">
+            <FileDown size={15} /> Upload Via CSV
+          </Link>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="px-6 py-6">

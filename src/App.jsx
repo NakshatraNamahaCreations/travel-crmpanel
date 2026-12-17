@@ -186,7 +186,7 @@ export default function App() {
 
         {/* Trips menu — Module 3 */}
         <Route path="/trips" element={<TripsListPage />} />
-        <Route path="/trips/upload" element={<UploadQueriesPage />} />
+        <Route path="/trips/upload" element={<ProtectedRoute roles={["admin", "manager"]} perms={['imports.create']}><UploadQueriesPage /></ProtectedRoute>} />
         <Route path="/trips/new" element={<NewQueryPage />} />
         <Route path="/trips/:id/edit" element={<NewQueryPage />} />
         <Route path="/trips/:id" element={<QueryDetailPage />} />

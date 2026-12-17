@@ -18,7 +18,8 @@ export default function ImportLeadsMenu() {
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
-  const canUpload = can('trips.create');
+  // "Excel Imports › Create" decides who may upload leads from a file.
+  const canUpload = can('imports.create');
   const canLink = can('leads.edit');
   if (!canUpload && !canLink) return null;
 
