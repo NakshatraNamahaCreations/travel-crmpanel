@@ -31,6 +31,50 @@ function prettyPhone(phone) {
   return d ? `+${d}` : '';
 }
 
+/**
+ * The admin links a team member's number for them: Connect starts that person's session, and this
+ * window shows the QR to scan with their phone until the link completes.
+ */
+function MemberQrModal({ member, onClose }) {
+  const queryClient = useQueryClient();
+  const { data: state } = useQuery({
+    queryKey: ['whatsapp-connection', 'member', member.id],
+    queryFn: () => whatsappConnectionApi.get(member.id),
+    refetchInterval: QR_POLL_MS,
+  });
+  const connected = state?.status === 'ready';
+  const { data: qr } = useQuery({
+    queryKey: ['whatsapp-connection', 'member-qr', member.id],
+    queryFn: () => whatsappConnectionApi.qr(member.id),
+    enabled: !connected,
+    refetchInterval: QR_POLL_MS,
+    gcTime: 0,
+  });
+  useEffect(() => {
+    if (connected || qr?.status === 'ready') {
+      toast.success(`${member.name}'s WhatsApp connected`);
+      queryClient.invalidateQueries({ queryKey: ['whatsapp-connection'] });
+      onClose();
+    }
+  }, [connected, qr?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="font-medium text-gray-900">Link {member.name}&rsquo;s WhatsApp</div>
+        <p className="mt-1 text-sm text-gray-500">On {member.name}&rsquo;s phone: WhatsApp &rarr; Linked devices &rarr; Link a device, then scan.</p>
+        <div className="mt-4 flex justify-center">
+          <div className="rounded-lg bg-white p-3 shadow-sm ring-1 ring-gray-200">
+            {qr?.qrCode
+              ? <img src={qr.qrCode} alt="WhatsApp QR code" className="h-60 w-60" style={{ imageRendering: 'pixelated' }} />
+              : <div className="flex h-60 w-60 items-center justify-center text-sm text-gray-400"><Loader2 size={18} className="mr-2 animate-spin" /> Generating a code…</div>}
+          </div>
+        </div>
+        <div className="mt-4 flex justify-end"><button className="btn-secondary text-sm" onClick={onClose}>Close</button></div>
+      </div>
+    </div>
+  );
+}
+
 export default function WhatsappConnectionPage() {
   const { user, organization, can } = useAuth();
   const queryClient = useQueryClient();
@@ -38,10 +82,24 @@ export default function WhatsappConnectionPage() {
   const isAdmin = user?.role === 'admin' || user?.role === 'owner';
   const canEdit = !isAdmin || user?.role === 'owner' || can('whatsapp.edit');
   const [showQr, setShowQr] = useState(false);
+  const [memberQr, setMemberQr] = useState(null);
+  const memberConnect = useMutation({
+    mutationFn: (m) => whatsappConnectionApi.connect(m.id).then((d) => ({ d, m })),
+    onSuccess: ({ d, m }) => {
+      if (d.status === 'ready') { toast.success(`${m.name} is already connected`); queryClient.invalidateQueries({ queryKey: ['whatsapp-connection'] }); }
+      else setMemberQr(m);
+    },
+    onError: (e) => toast.error(e.response?.data?.message || e.message || 'Could not start a connection'),
+  });
+  const memberDisconnect = useMutation({
+    mutationFn: (m) => whatsappConnectionApi.disconnect(m.id),
+    onSuccess: () => { toast.success('Disconnected'); queryClient.invalidateQueries({ queryKey: ['whatsapp-connection'] }); },
+    onError: (e) => toast.error(e.response?.data?.message || e.message || 'Could not disconnect'),
+  });
 
   const { data: state, isLoading, error } = useQuery({
     queryKey: ['whatsapp-connection'],
-    queryFn: whatsappConnectionApi.get,
+    queryFn: () => whatsappConnectionApi.get(),
     // Kept fresh even without the QR open: a handset can unlink the device at any time, and an
     // admin reading "Connected" while sends are failing is the worst thing this page could do.
     refetchInterval: 15000,
@@ -54,7 +112,7 @@ export default function WhatsappConnectionPage() {
   // no needless calls to the gateway.
   const { data: qr } = useQuery({
     queryKey: ['whatsapp-connection', 'qr'],
-    queryFn: whatsappConnectionApi.qr,
+    queryFn: () => whatsappConnectionApi.qr(),
     enabled: showQr && awaitingScan && !connected,
     refetchInterval: QR_POLL_MS,
     gcTime: 0,
@@ -72,7 +130,7 @@ export default function WhatsappConnectionPage() {
   }, [qr?.status, state?.status, showQr, queryClient]);
 
   const connectMutation = useMutation({
-    mutationFn: whatsappConnectionApi.connect,
+    mutationFn: () => whatsappConnectionApi.connect(),
     onSuccess: (data) => {
       queryClient.setQueryData(['whatsapp-connection'], data);
       if (data.status === 'ready') toast.success('Already connected');
@@ -82,7 +140,7 @@ export default function WhatsappConnectionPage() {
   });
 
   const disconnectMutation = useMutation({
-    mutationFn: whatsappConnectionApi.disconnect,
+    mutationFn: () => whatsappConnectionApi.disconnect(),
     onSuccess: (data) => {
       queryClient.setQueryData(['whatsapp-connection'], data);
       setShowQr(false);
@@ -92,7 +150,7 @@ export default function WhatsappConnectionPage() {
   });
 
   const removeMutation = useMutation({
-    mutationFn: whatsappConnectionApi.remove,
+    mutationFn: () => whatsappConnectionApi.remove(),
     onSuccess: (data) => {
       queryClient.setQueryData(['whatsapp-connection'], data);
       setShowQr(false);
@@ -228,13 +286,21 @@ export default function WhatsappConnectionPage() {
 
           {!personal && state?.team?.length > 0 && (
             <div className="rounded-lg border border-gray-200 bg-white p-5">
-              <div className="mb-3 font-medium text-gray-900">Team members&rsquo; WhatsApp</div>
+              <div className="font-medium text-gray-900">Team members&rsquo; WhatsApp</div>
+              <p className="mb-3 mt-0.5 text-sm text-gray-500">Link a number for a team member by scanning the QR with their phone. Their messages then go from their own number.</p>
               <ul className="divide-y divide-gray-100">
-                {state.team.map((m, i) => (
-                  <li key={i} className="flex items-center justify-between gap-3 py-2 text-sm">
+                {state.team.map((m) => (
+                  <li key={m.id || m.name} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                     <span className="text-gray-900">{m.name} <span className="text-gray-400 capitalize">· {m.role}</span></span>
-                    <span className={m.connected ? 'text-green-700' : 'text-gray-400'}>
-                      {m.connected ? prettyPhone(m.phone) || 'Connected' : 'Not connected'}
+                    <span className="flex items-center gap-3">
+                      <span className={m.connected ? 'text-green-700' : 'text-gray-400'}>
+                        {m.connected ? prettyPhone(m.phone) || 'Connected' : 'Not connected'}
+                      </span>
+                      {canEdit && m.id && (m.connected
+                        ? <button className="btn-secondary text-xs" disabled={memberDisconnect.isPending} onClick={() => memberDisconnect.mutate(m)}><LogOut size={13} /> Disconnect</button>
+                        : <button className="btn-primary text-xs" disabled={memberConnect.isPending} onClick={() => memberConnect.mutate(m)}>
+                            {memberConnect.isPending && memberConnect.variables?.id === m.id ? <Loader2 size={13} className="animate-spin" /> : <Smartphone size={13} />} Connect
+                          </button>)}
                     </span>
                   </li>
                 ))}
@@ -290,6 +356,7 @@ export default function WhatsappConnectionPage() {
           </p>
         </div>
       )}
+      {memberQr && <MemberQrModal member={memberQr} onClose={() => setMemberQr(null)} />}
     </div>
   );
 }
