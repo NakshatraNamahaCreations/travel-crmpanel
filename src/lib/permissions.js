@@ -19,6 +19,7 @@ export const PERMISSION_MODULES = [
   { key: 'users', label: 'Users', actions: ['create', 'edit', 'delete'] },
   { key: 'whatsapp', label: 'WhatsApp Templates', actions: ['create', 'edit', 'delete'] },
   { key: 'leads', label: 'Lead Sources, Tracking & Assignment', actions: ['edit', 'assign'] },
+  { key: 'data', label: 'Whole team data (read)', actions: ['view_all'] },
 ];
 
 export const ACTION_LABELS = {
@@ -27,6 +28,7 @@ export const ACTION_LABELS = {
   delete: 'Delete',
   cancel: 'Cancel / Delete',
   assign: 'Reassign leads',
+  view_all: 'See all leads & reports',
 };
 
 // Pages under each top menu — mirror of PAGE_SECTIONS on the server, plus the path each page
@@ -36,7 +38,7 @@ const STAFF = ['sales', 'operations', 'accounts'];
 const MKT = ['marketing'];
 const STAFF_MKT = [...STAFF, ...MKT];
 export const PAGE_SECTIONS = [
-  { key: 'trips', label: 'Trips', modules: ['trips', 'quotes', 'imports'], pages: [
+  { key: 'trips', label: 'Trips', modules: ['trips', 'quotes', 'imports', 'data'], pages: [
     { id: 'trips', label: 'Trips', to: '/trips', roles: STAFF_MKT },
     { id: 'sales_reports', label: 'Sales Reports', to: '/sales-reports', roles: STAFF_MKT },
     { id: 'trip_plan_requests', label: 'Trip Plan Requests', to: '/trip-plan-requests', roles: STAFF },
@@ -124,6 +126,7 @@ const ROLE_ACTIONS = {
   // Marketing adds and edits leads, imports lead sheets, and manages lead sources, tracking,
   // integrations and message templates. Reassigning leads stays with managers unless ticked.
   marketing: [
+    'data.view_all',
     'trips.create', 'trips.edit',
     'imports.create',
     'leads.edit',

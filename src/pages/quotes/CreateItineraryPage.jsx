@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown, Hotel, Bus, CalendarDays, StickyNote, ScrollText, Check, Plus, ListChecks, ExternalLink } from 'lucide-react';
@@ -10,6 +10,7 @@ import { company } from '../../config/company.js';
 import { tripNo } from '../../lib/format.js';
 import { groupHotelOptions } from '../../lib/pricing.js';
 import InclusionExclusionEditor from './InclusionExclusionEditor.jsx';
+import { bestSavedDay, fitsDay } from '../../lib/dayMatch.js';
 
 // Every saved day from Settings › Destinations ("Kashmir › Srinagar to Gulmarg"), so a day
 // of this quote can be filled from it instead of typed again.
@@ -25,7 +26,7 @@ async function loadDayLibrary() {
   for (const dest of all) {
     (dest.itinerary || []).forEach((day, idx) => {
       if (!day.title && !day.description) return;
-      out.push({ key: `${dest._id}:${idx}`, destId: String(dest._id), destName: dest.name, ...day, title: day.title || `Day ${idx + 1}` });
+      out.push({ key: `${dest._id}:${idx}`, destId: String(dest._id), destName: dest.name, pos: idx, ...day, title: day.title || `Day ${idx + 1}` });
     });
   }
   return out;
@@ -136,6 +137,7 @@ export default function CreateItineraryPage() {
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const { data: library = [] } = useQuery({ queryKey: ['destination-day-library'], queryFn: loadDayLibrary, staleTime: 60_000 });
+  const autoFilled = useRef(false);
 
   useEffect(() => {
     if (!q) return;
@@ -150,6 +152,36 @@ export default function CreateItineraryPage() {
     setExclusions(q.exclusions || []);
     setNotes(q.terms || '');
   }, [q]);
+
+  // Blank days take the saved day that matches the route picked for them in the quote
+  // ("srinagar to gulmarg" → the saved "Srinagar to Gulmarg"), once both have loaded. Days that
+  // already have text are left alone.
+  useEffect(() => {
+    if (autoFilled.current || !q || !library.length || !days.length) return;
+    autoFilled.current = true;
+    const pkg0 = (q.packages || [])[q.selectedPackageIndex || 0] || {};
+    const routes = new Map();
+    const add = (n, r) => { if (r) routes.set(n, [...(routes.get(n) || []), r]); };
+    for (const t of pkg0.transports || []) for (const n of (t.days?.length ? t.days : [t.day || 1])) add(n, t.serviceLocation);
+    for (const a of pkg0.activities || []) for (const n of (a.days?.length ? a.days : [1])) add(n, a.name);
+    if (!routes.size) return;
+    const tripIds = new Set((q.query?.destinations || []).map((d) => String(d?._id || d)));
+    const lib = [...library].sort((a, b) => (tripIds.has(b.destId) ? 1 : 0) - (tripIds.has(a.destId) ? 1 : 0));
+    const used = new Set();
+    let filled = 0;
+    const next = days.map((d, i) => {
+      if (d.title || String(d.description || '').trim()) return d;
+      const m = bestSavedDay(routes.get(d.dayNumber) || [], lib, used, { first: i === 0, last: i === days.length - 1 });
+      if (!m) return d;
+      used.add(m.key);
+      filled++;
+      return { ...d, ...fromLibrary(m), autoDesc: String(m.description || '').trim() };
+    });
+    if (filled) {
+      setDays(next);
+      toast.success(`${filled} day${filled === 1 ? '' : 's'} filled from your saved itinerary by route — check and save`);
+    }
+  }, [q, library, days]);
 
   if (isLoading) return <div className="py-20 text-center text-gray-400">Loading…</div>;
   if (!q) return <div className="py-20 text-center text-gray-500">Quote not found.</div>;
@@ -179,6 +211,26 @@ export default function CreateItineraryPage() {
       && !window.confirm(`Day ${cur.dayNumber} already has text. Replace it with "${t.title}"?`)) return;
     setDay(i, { ...fromLibrary(t), autoDesc: String(t.description || '').trim() });
   };
+  // Fill every day from one saved plan ("Kashmir" 6 days): day 1 from its day 1, and so on.
+  // An arrival day only goes on day 1 and a departure day only on the last day.
+  const plans = savedGroups.filter((g) => g.days.length >= 2);
+  const fillAll = (destId) => {
+    const g = plans.find((x) => x.destId === destId);
+    if (!g) return;
+    const written = days.filter((d) => String(d.description || '').trim() && String(d.description || '').trim() !== d.autoDesc).length;
+    if (written && !window.confirm(`${written} day${written === 1 ? ' has' : 's have'} text already. Replace all days with "${g.name}"?`)) return;
+    const list = [...g.days].sort((a, b) => a.pos - b.pos);
+    const departure = list.find((t) => !fitsDay(t.title, { first: true, last: false }));
+    setDays((ds) => ds.map((d, i) => {
+      const first = i === 0, last = i === ds.length - 1;
+      let t = list[i];
+      if (last && departure) t = departure;
+      else if (t && !fitsDay(t.title, { first, last })) t = null;
+      return t ? { ...d, ...fromLibrary(t), autoDesc: String(t.description || '').trim() } : { ...d, title: '', subtitle: '', description: '', included: [], extras: [], autoDesc: '' };
+    }));
+    toast.success(`Days filled from "${g.name}" — change any day below, then save`);
+  };
+
   // Typing a title that matches a saved day fills that day's text — unless someone has
   // already written their own description for it.
   const setTitle = (i, title) => setDays((ds) => ds.map((d, idx) => {
@@ -239,6 +291,18 @@ export default function CreateItineraryPage() {
           defaultOpen
         >
           <datalist id="saved-day-titles">{uniqueTitles.map((t) => <option key={t} value={t} />)}</datalist>
+          {plans.length > 0 && (
+            <div className="mb-5 flex flex-col gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 sm:flex-row sm:items-center sm:gap-3">
+              <div className="shrink-0">
+                <p className="text-sm font-semibold text-brand-900">Fill all days from a saved itinerary</p>
+                <p className="text-[11px] text-brand-700">Day 1 gets its day 1, and so on. The last day gets its departure day.</p>
+              </div>
+              <select className="input h-9 flex-1 py-1 text-sm" value="" onChange={(e) => fillAll(e.target.value)} aria-label="Fill all days from a saved itinerary">
+                <option value="">Choose — e.g. Kashmir ({plans[0].days.length} days)…</option>
+                {plans.map((g) => <option key={g.destId} value={g.destId}>{g.name} — {g.days.length} days</option>)}
+              </select>
+            </div>
+          )}
           <ol className="relative space-y-5">
             {days.map((d, i) => {
               const dt = start ? addDays(start, i) : null;
