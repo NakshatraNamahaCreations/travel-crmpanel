@@ -521,7 +521,16 @@ function MetaSetup({ it, canEdit }) {
   const [capi, setCapi] = useState({ datasetId: m.datasetId || '', capiToken: '' });
   const capiMut = useMutation({
     mutationFn: (body) => integrationsApi.update(it._id, { meta: body }),
-    onSuccess: () => { toast.success('Saved'); setCapi((c) => ({ ...c, capiToken: '' })); refresh(); },
+    onSuccess: (data) => {
+      const b = data?.capiBackfill;
+      if (b && !b.error && (b.sent || b.failed)) {
+        toast.success(`Connected to Meta. ${b.sent} lead mark${b.sent === 1 ? '' : 's'} from this week sent${b.failed ? `, ${b.failed} could not be sent (see the lead)` : ''}.`);
+      } else {
+        toast.success(data?.meta?.datasetId && data?.meta?.hasCapiToken ? 'Connected to Meta — new lead marks will be sent' : 'Saved');
+      }
+      setCapi((c) => ({ ...c, capiToken: '' }));
+      refresh();
+    },
     onError: (e) => toast.error(errText(e)),
   });
 
@@ -673,7 +682,7 @@ function MetaSetup({ it, canEdit }) {
         <ol className="list-decimal space-y-1 pl-5">
           <li>Open <a className="text-brand-700 underline" href="https://business.facebook.com/events_manager2" target="_blank" rel="noreferrer">Events Manager</a> › <b>Connect data sources</b> › <b>CRM</b>, pick or create a dataset for your Page's lead forms.</li>
           <li>Copy the <b>Dataset ID</b> (a number) and, under <b>Settings › Conversions API</b>, click <b>Generate access token</b>.</li>
-          <li>Paste both below and save. In Events Manager map the stages <b>Qualified</b>, <b>Not Qualified</b> and <b>Not Answered</b>, with Qualified as the quality you want more of.</li>
+          <li>Paste both below and save. The CRM checks them with Meta and, once connected, also sends the marks your team made this week. Leads that came through a Google Sheet from Meta's lead export are sent too. In Events Manager map the stages <b>Qualified</b>, <b>Not Qualified</b> and <b>Not Answered</b>, with Qualified as the quality you want more of.</li>
         </ol>
         <div className="grid gap-3 md:grid-cols-2">
           <div>
