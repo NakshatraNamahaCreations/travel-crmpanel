@@ -99,7 +99,9 @@ function Mini({ label, value, to }) {
   );
 }
 
-const PERIODS = [['today', 'Today'], ['week', '7 days'], ['month', '30 days']];
+// The server counts calendar periods (week from Monday, month from the 1st), the same month
+// the Sales Report and Lead Sources open on, so the labels say so.
+const PERIODS = [['today', 'Today'], ['week', 'This week'], ['month', 'This month']];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default function DashboardPage() {
@@ -146,7 +148,7 @@ export default function DashboardPage() {
   const headline = `${greeting}${first ? `, ${first}` : ''}`;
   const summary = [
     waiting.length ? `Today: ${waiting.join(', ')}.` : 'No follow-ups, departures or payments due today.',
-    `${plural(sales.leads ?? 0, 'new lead')} and ${plural(sales.quotes ?? 0, 'quote')} ${period === 'today' ? 'today' : `in the last ${period === 'week' ? '7' : '30'} days`}.`,
+    `${plural(sales.leads ?? 0, 'new lead')} and ${plural(sales.quotes ?? 0, 'quote')} ${period === 'today' ? 'today' : `this ${period}`}.`,
     fu.yesterday ? `${plural(fu.yesterday, 'follow-up')} missed yesterday.` : 'No missed follow-ups.',
   ].join(' ');
 
@@ -225,7 +227,7 @@ export default function DashboardPage() {
               <WorkRow icon={PhoneCall} tone="sky" label="Follow-ups due" sub={fu.yesterday ? `${fu.yesterday} missed yesterday` : 'Calls and reminders'} value={fu.today ?? 0} to="/reports/followups?bucket=today" alert={fu.yesterday > 0} />
               <WorkRow icon={PlaneTakeoff} tone="brand" label="Trips starting" sub="Guests travelling today" value={ts.today ?? 0} to="/reports/starting?bucket=today" />
               <WorkRow icon={PlaneLanding} tone="violet" label="Trips ending" sub="Guests returning today" value={te.today ?? 0} to="/reports/ending?bucket=today" />
-              <WorkRow icon={Wallet} tone="green" label="Payments due" sub={due.today?.count ? `${due.today.count} booking${due.today.count > 1 ? 's' : ''}` : 'Nothing to collect'} value={dueTxt(due.today)} to="/reports/due-incoming?bucket=today" />
+              <WorkRow icon={Wallet} tone="green" label="Payments due" sub={due.today?.count ? plural(due.today.count, 'instalment') : due.overdue?.count ? `${money(due.overdue.amount)} overdue` : 'Nothing to collect'} value={dueTxt(due.today)} to={due.today?.count || !due.overdue?.count ? '/accounting/payments?filter=upcoming' : '/accounting/payments?filter=overdue'} alert={!!due.overdue?.count} />
             </Panel>
 
             {/* Recent enquiries */}
@@ -295,7 +297,8 @@ export default function DashboardPage() {
                 <WorkRow icon={AlertCircle} tone="rose" label="On trip now" value={dueTxt(live.live)} to="/reports/live-due?bucket=live" alert={!!live.live?.count} />
                 <WorkRow icon={PlaneTakeoff} tone="amber" label="Starting in 7 days" value={dueTxt(live.starts7)} to="/reports/live-due?bucket=starts7" />
                 <WorkRow icon={PlaneLanding} tone="violet" label="Ended yesterday" value={dueTxt(live.endedYesterday)} to="/reports/live-due?bucket=endedYesterday" />
-                <WorkRow icon={Wallet} tone="green" label="Was due yesterday" value={dueTxt(due.yesterday)} to="/reports/due-incoming?bucket=yesterday" />
+                <WorkRow icon={Wallet} tone="rose" label="Overdue instalments" sub={due.overdue?.count ? plural(due.overdue.count, 'instalment') : 'None'} value={dueTxt(due.overdue)} to="/accounting/payments?filter=overdue" alert={!!due.overdue?.count} />
+                <WorkRow icon={Wallet} tone="green" label="Due this week" sub="Today and the next 6 days" value={dueTxt(due.week)} to="/accounting/payments?filter=upcoming" />
               </Panel>
             </div>
           </div>

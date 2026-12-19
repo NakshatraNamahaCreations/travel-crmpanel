@@ -84,7 +84,8 @@ export default function QuoteBuilderPage({ mode }) {
   }, [existing]);
 
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
-  const setPkg = (i, pkg) => set('packages')(form.packages.map((p, idx) => (idx === i ? pkg : p)));
+  // `pkg` may be a function of the latest package (see PackageEditor's update).
+  const setPkg = (i, pkg) => setForm((f) => ({ ...f, packages: f.packages.map((p, idx) => (idx === i ? (typeof pkg === 'function' ? pkg(p) : pkg) : p)) }));
   // New options reuse the active package's transports/activities/cab & pricing
   // setup — typically only the hotels differ between package options.
   const addPkg = () => {

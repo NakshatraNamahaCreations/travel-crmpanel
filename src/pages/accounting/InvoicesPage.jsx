@@ -17,9 +17,26 @@ const FILTER_FIELDS = [
   { key: 'payment', label: 'Payment Status', type: 'select', options: [
     { value: 'paid', label: 'Paid' },
     { value: 'partial', label: 'Partially Paid' },
+    { value: 'unpaid', label: 'Unpaid' },
   ] },
   { fromKey: 'createdAfter', toKey: 'createdBefore', label: 'Invoice Date Between', type: 'dateRange' },
 ];
+
+// Nothing paid = Unpaid; some paid = Partially Paid; all paid = Paid.
+function payStatus(b) {
+  if (b.status === 'cancelled') return 'cancelled';
+  const total = Number(b.totalAmount) || 0;
+  const paid = Number(b.paidAmount) || 0;
+  if (paid <= 0) return total > 0 ? 'unpaid' : 'none';
+  return paid + 0.5 >= total ? 'paid' : 'partial';
+}
+const PAY_BADGE = {
+  paid: ['bg-green-50 text-green-700', 'Paid'],
+  partial: ['bg-amber-50 text-amber-700', 'Partially Paid'],
+  unpaid: ['bg-red-50 text-red-700', 'Unpaid'],
+  cancelled: ['bg-slate-100 text-slate-500', 'Cancelled'],
+  none: ['bg-slate-100 text-slate-500', 'No amount'],
+};
 
 // Proforma invoices are derived from bookings (one invoice per booking).
 export default function InvoicesPage() {
@@ -40,8 +57,7 @@ export default function InvoicesPage() {
 
   // Paid/partial is derived per row, so that filter is applied client-side.
   const rows = (data?.data || []).filter((b) => {
-    if (filters.payment === 'paid') return !(b.balanceDue > 0);
-    if (filters.payment === 'partial') return b.balanceDue > 0;
+    if (filters.payment) return payStatus(b) === filters.payment;
     return true;
   });
 
@@ -53,7 +69,7 @@ export default function InvoicesPage() {
     { key: 'total', header: 'Total', render: (b) => money(b.totalAmount, b.currency) },
     { key: 'paid', header: 'Paid', render: (b) => <span className="text-green-700">{money(b.paidAmount, b.currency)}</span> },
     { key: 'balance', header: 'Balance', render: (b) => <span className={cn(b.balanceDue > 0 ? 'text-red-600' : 'text-green-600')}>{money(b.balanceDue, b.currency)}</span> },
-    { key: 'status', header: 'Status', render: (b) => <span className={cn('rounded px-2 py-0.5 text-xs font-medium', b.balanceDue > 0 ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700')}>{b.balanceDue > 0 ? 'Partially Paid' : 'Paid'}</span> },
+    { key: 'status', header: 'Status', render: (b) => { const [cls, label] = PAY_BADGE[payStatus(b)]; return <span className={cn('rounded px-2 py-0.5 text-xs font-medium', cls)}>{label}</span>; } },
   ];
 
   return (

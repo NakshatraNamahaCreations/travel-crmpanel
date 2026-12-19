@@ -174,7 +174,7 @@ export default function EnquiryFormPage() {
                 {config.destinations.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             ) : (
-              <input className={INPUT} value={form.destination} onChange={set('destination')} placeholder="e.g. Maldives" />
+              <input className={INPUT} value={form.destination} onChange={set('destination')} placeholder="e.g. Goa, Kashmir" />
             )}
           </Field>
 

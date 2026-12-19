@@ -1,6 +1,7 @@
 import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 import { leadReportApi } from '../../api/leads.js';
 import { channelMeta } from '../../config/leadChannels.js';
@@ -10,7 +11,10 @@ import LeadJourneyDrawer from '../../components/leads/LeadJourneyDrawer.jsx';
 import ImportLeadsMenu from '../../components/leads/ImportLeadsMenu.jsx';
 import { cn } from '../../lib/cn.js';
 
+// "This month" (the default) is the same calendar month the Dashboard and Sales Report open on,
+// so leads and conversion match across the three pages.
 const RANGES = [
+  { days: 'month', label: 'This month' },
   { days: 7, label: '7 days' },
   { days: 30, label: '30 days' },
   { days: 90, label: '90 days' },
@@ -61,19 +65,24 @@ function Delta({ value, inverse }) {
 }
 
 export default function LeadSourcesPage() {
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState('month');
   const [credit, setCredit] = useState('last');
   const [channel, setChannel] = useState(null);
   const [openLead, setOpenLead] = useState(null);
 
+  const now = new Date();
+  const period = days === 'month'
+    ? { after: format(startOfMonth(now), 'yyyy-MM-dd'), before: format(endOfMonth(now), 'yyyy-MM-dd') }
+    : { days };
+
   const reportQuery = useQuery({
-    queryKey: ['lead-report', days, credit],
-    queryFn: () => leadReportApi.report({ days, credit }),
+    queryKey: ['lead-report', period, credit],
+    queryFn: () => leadReportApi.report({ ...period, credit }),
   });
 
   const recentQuery = useQuery({
-    queryKey: ['lead-recent', days, credit, channel],
-    queryFn: () => leadReportApi.recent({ days, credit, channel: channel || undefined, limit: 200 }),
+    queryKey: ['lead-recent', period, credit, channel],
+    queryFn: () => leadReportApi.recent({ ...period, credit, channel: channel || undefined, limit: 200 }),
   });
 
   const report = reportQuery.data;

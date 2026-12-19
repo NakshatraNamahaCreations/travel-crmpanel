@@ -20,7 +20,9 @@ const emptyActivity = (days = [1]) => ({ days, activity: null, name: '', ticketT
 const emptySharedItem = () => ({ type: '', qty: 1 });
 
 export default function PackageEditor({ pkg, onChange, nights, startDate, currency, pax }) {
-  const update = (patch) => onChange({ ...pkg, ...patch });
+  // A function patch is applied to the latest package (not this render's copy), so a late
+  // answer, e.g. a service created over the network, cannot undo what was typed meanwhile.
+  const update = (patch) => onChange(typeof patch === 'function' ? (cur) => ({ ...cur, ...patch(cur) }) : { ...pkg, ...patch });
   const confirm = useConfirm();
   const [givenIdx, setGivenIdx] = useState(null);
   const c = computePackage(pkg);
@@ -106,7 +108,7 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
   };
 
   /* ----- Inclusions ----- */
-  const setInc = (i, patch) => update({ inclusions: pkg.inclusions.map((x, idx) => (idx === i ? { ...x, ...patch } : x)) });
+  const setInc = (i, patch) => update((cur) => ({ inclusions: (cur.inclusions || []).map((x, idx) => (idx === i ? { ...x, ...patch } : x)) }));
   const addInc = () => update({ inclusions: [...(pkg.inclusions || []), { service: '', hotelName: '', night: 0, price: 0, comments: '' }] });
   const rmInc = (i) => update({ inclusions: pkg.inclusions.filter((_, idx) => idx !== i) });
 
@@ -486,9 +488,9 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
   const setSameCab = (v) => update({ sameCabType: v });
 
   /* ----- Extras (special trip services) ----- */
-  const setExtra = (i, patch) => update({ extras: pkg.extras.map((e, idx) => (idx === i ? { ...e, ...patch } : e)) });
-  const addExtra = () => update({ extras: [...(pkg.extras || []), { label: '', price: 0, date: '', comments: '' }] });
-  const rmExtra = (i) => update({ extras: pkg.extras.filter((_, idx) => idx !== i) });
+  const setExtra = (i, patch) => update((cur) => ({ extras: (cur.extras || []).map((e, idx) => (idx === i ? { ...e, ...patch } : e)) }));
+  const addExtra = () => update((cur) => ({ extras: [...(cur.extras || []), { label: '', price: 0, date: '', comments: '' }] }));
+  const rmExtra = (i) => update((cur) => ({ extras: (cur.extras || []).filter((_, idx) => idx !== i) }));
 
   return (
     <div className="space-y-6">
@@ -865,7 +867,7 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
                             : x)),
                         })}
                         creatable onCreate={(name) => Promise.resolve({ _id: name, name })}
-                        placeholder="Malé to Maafushi"
+                        placeholder="Pickup to drop point"
                       />
                       {t.service && <p className="mt-1 text-[11px] text-green-600">✓ Linked to transport master — rates can auto-fill</p>}
                     </div>
@@ -1229,7 +1231,7 @@ export default function PackageEditor({ pkg, onChange, nights, startDate, curren
               </div>
               <div className="lg:col-span-2">
                 <label className="label lg:hidden">Total Price ({currency})</label>
-                <input type="number" className="input" placeholder="e.g. 3000" value={e.price} onChange={(ev) => setExtra(i, { price: Number(ev.target.value) })} />
+                <input type="number" className="input" placeholder="e.g. 3000" value={e.price || ''} onChange={(ev) => setExtra(i, { price: Number(ev.target.value) })} />
               </div>
               <div className="lg:col-span-2">
                 <label className="label lg:hidden">Date</label>

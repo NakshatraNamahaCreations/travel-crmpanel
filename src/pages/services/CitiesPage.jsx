@@ -31,7 +31,7 @@ function CityForm({ existing, onSaved, onClose }) {
     <div className="space-y-3">
       <div>
         <label className="label">City / Town / Island Name</label>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Malé" autoFocus />
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="City name" autoFocus />
       </div>
       <div>
         <label className="label">State / Region <span className="label-optional">(optional)</span></label>

@@ -60,7 +60,8 @@ export default function TasksPage() {
     queryFn: () => tasksApi.list({ tab, search: debounced, page, limit: 20, ...filterParams() }),
   });
   const items = data?.data || [];
-  const refresh = () => qc.invalidateQueries({ queryKey: ['tasks'] });
+  // A trip's Tasks & Comments panel reads the same comments.
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['comments'] }); };
 
   const resolveMut = useMutation({
     mutationFn: (id) => tasksApi.resolve(id),

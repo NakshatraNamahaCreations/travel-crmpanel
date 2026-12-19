@@ -373,23 +373,21 @@ export default function BookingDetailPage() {
 
           {/* Right sidebar */}
           <div className="w-full space-y-3 lg:w-56 lg:shrink-0">
-            {/* Arrival Details */}
-            <div className="card p-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Arrival Details</h3>
-                <button className="text-gray-300 hover:text-gray-500"><Pencil size={13} /></button>
-              </div>
-              <p className="mt-1.5 text-sm text-gray-400">Not Set</p>
-            </div>
-
-            {/* Departure Details */}
-            <div className="card p-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Departure Details</h3>
-                <button className="text-gray-300 hover:text-gray-500"><Pencil size={13} /></button>
-              </div>
-              <p className="mt-1.5 text-sm text-gray-400">Not Set</p>
-            </div>
+            {/* Arrival / Departure Details: saved on the trip, edited there */}
+            {[['arrival', 'Arrival Details'], ['departure', 'Departure Details']].map(([k, title]) => {
+              const v = tripQ?.[k];
+              const line = v ? [v.mode, v.reference, v.date && format(new Date(v.date), 'd MMM yyyy'), v.time].filter(Boolean).join(' · ') : '';
+              return (
+                <div key={k} className="card p-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{title}</h3>
+                    {queryId && <Link to={`/trips/${queryId}`} className="text-gray-300 hover:text-gray-500" title="Edit on the trip"><Pencil size={13} /></Link>}
+                  </div>
+                  {line ? <p className="mt-1.5 text-sm text-gray-700">{line}</p> : <p className="mt-1.5 text-sm text-gray-400">Not Set</p>}
+                  {v?.notes && <p className="text-xs text-gray-400">{v.notes}</p>}
+                </div>
+              );
+            })}
 
             {/* Driver & vehicle — printed on the trip voucher */}
             <DriverCard booking={b} />

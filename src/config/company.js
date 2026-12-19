@@ -33,7 +33,7 @@ export const company = {
     'Complete all day tours with all transfers including airport pickup and drop.',
     'Complete boat charges, cruise charges, permits and entry tickets.',
     'Complete assistance by our team during your visit.',
-    'Speedboat or seaplane transfers between the airport, Malé and the island as per the itinerary.',
+    'Transfers between the airport, hotels and sightseeing points as per the itinerary.',
   ],
   defaultExclusions: [
     'Flight tickets (we recommend booking these yourself for the best fares).',
@@ -49,14 +49,14 @@ export const company = {
     'Execution of tour is subject to weather conditions. In bad weather the amount will be refunded.',
     'For Ross Island, Rs. 50 entry fee is paid directly by the traveller at the island.',
   ],
-  bookingTerms: '50% payment in advance to confirm your package. Balance 50% on day of arrival in Malé.',
+  bookingTerms: '50% payment in advance to confirm your package. Balance 50% before the trip starts.',
 
   // Terms & Conditions rendered on the quotation PDF. Each item may start with
   // a "Label: " prefix — the label (text before ": ") is rendered in bold.
   termsAndConditions: [
     {
       heading: '1. Booking Policy',
-      intro: 'To confirm your Maldives package, please complete the following steps:',
+      intro: 'To confirm your package, please complete the following steps:',
       table: {
         headers: ['Step', 'Requirement'],
         rows: [
@@ -67,7 +67,7 @@ export const company = {
         ],
       },
       items: [
-        'Balance Payment: Remaining amount must be paid 2 days before arrival, or on arrival in Malé before commencement of services (if agreed). Bookings are confirmed only after the required advance payment is received.',
+        'Balance Payment: Remaining amount must be paid 2 days before arrival, or on arrival before commencement of services (if agreed). Bookings are confirmed only after the required advance payment is received.',
       ],
     },
     {
@@ -105,9 +105,8 @@ export const company = {
       table: {
         headers: ['Destination', 'Standard Hotels', 'Premium Hotels'],
         rows: [
-          ['Malé & Hulhumalé', 'Check-in: 2:00 PM · Check-out: 12:00 PM', 'Same'],
-          ['Local Islands (Maafushi, Thulusdhoo)', 'Check-in: 2:00 PM · Check-out: 12:00 PM', 'Check-in: 12:00 PM · Check-out: 12:00 PM'],
-          ['Resort Islands (Ari, Baa, Vaavu)', 'Check-in: 2:00 PM · Check-out: 12:00 PM', 'Check-in: 12:00 PM · Check-out: 12:00 PM'],
+          ['City Hotels', 'Check-in: 2:00 PM · Check-out: 12:00 PM', 'Same'],
+          ['Resorts', 'Check-in: 2:00 PM · Check-out: 12:00 PM', 'Check-in: 12:00 PM · Check-out: 12:00 PM'],
         ],
       },
       items: [

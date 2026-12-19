@@ -71,7 +71,7 @@ export default function LeadAssignmentPage() {
   // so the panel shows a decision the moment the page opens.
   const [sim, setSim] = useState({
     channel: 'meta_ads', value: 85000, nights: 4, pax: 2,
-    location: '', destination: '', nightTime: false,
+    location: '', destination: '', time: 'now',
   });
 
   const simBody = {
@@ -81,9 +81,10 @@ export default function LeadAssignmentPage() {
     pax: Number(sim.pax) || 0,
     location: sim.location || undefined,
     destination: sim.destination || undefined,
-    // A fixed hour rather than "now + 8h" so toggling this is reproducible: 22:15 is after
-    // every sane office-hours window.
-    at: sim.nightTime ? new Date(new Date().setHours(22, 15, 0, 0)).toISOString() : undefined,
+    // A fixed hour in India time (office hours are read in IST), so the test is the same
+    // whatever the browser's clock: 11 PM after hours, 11 AM in office hours.
+    at: sim.time === 'now' ? undefined
+      : new Date(new Date().toISOString().slice(0, 10) + (sim.time === 'night' ? 'T23:00:00+05:30' : 'T11:00:00+05:30')).toISOString(),
   };
 
   const simQuery = useQuery({
@@ -382,6 +383,14 @@ export default function LeadAssignmentPage() {
             </label>
           </div>
 
+          <label className="mt-3 flex items-center gap-2 text-[12.5px] text-slate-700">
+            Arrives
+            <select className="rounded border border-slate-200 px-1 py-0.5 text-[12.5px]" value={sim.time} onChange={(e) => setSim((s) => ({ ...s, time: e.target.value }))}>
+              <option value="now">right now</option>
+              <option value="day">at 11:00 AM India time (office hours)</option>
+              <option value="night">at 11:00 PM India time (after hours)</option>
+            </select>
+          </label>
 
           <div className="mt-4 rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50 to-white p-4">
             {simQuery.isLoading && (
@@ -527,6 +536,18 @@ export default function LeadAssignmentPage() {
                 <span>Converts<b className="block text-[13px] font-semibold text-slate-800">{r.conversionRate}%</b></span>
               </div>
 
+              {canEdit && (
+                <label className="mt-2.5 flex items-center justify-between gap-2 text-[11.5px] text-slate-600">
+                  Night shift
+                  <Toggle
+                    small
+                    on={r.nightShift}
+                    disabled={saveRep.isPending}
+                    label={'Night shift for ' + r.name}
+                    onClick={() => saveRep.mutate({ userId: r._id, patch: { nightShift: !r.nightShift } })}
+                  />
+                </label>
+              )}
               {canEdit && <RepLimits rep={r} busy={saveRep.isPending} save={(patch) => saveRep.mutate({ userId: r._id, patch })} />}
             </div>
           ))}
@@ -576,6 +597,26 @@ export default function LeadAssignmentPage() {
               onChange={(v) => saveSettings.mutate({ sla: { managerMinutes: v } })}
               body="Every admin and manager gets a notification naming the lead and who was sitting on it."
             />
+            <div className="grid grid-cols-[46px_1fr] items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
+              <span className="grid h-[42px] w-[46px] place-items-center whitespace-pre rounded-lg bg-sky-50 text-center text-[11.5px] font-semibold leading-tight text-sky-800">
+                {settings.hours.end}
+              </span>
+              <div className="min-w-0">
+                <b className="text-[13px] font-semibold text-slate-900">After office hours</b>
+                <p className="mt-0.5 text-[12px] text-slate-600">
+                  Office hours are {settings.hours.start}&ndash;{settings.hours.end} India time; in hours night-shift staff are left out.{' '}
+                  <select
+                    className="rounded border border-slate-200 px-1 py-0.5 text-[12px]"
+                    disabled={!canEdit}
+                    value={settings.afterHours.mode === 'night_shift' ? 'night_shift' : 'assign_now'}
+                    onChange={(e) => saveSettings.mutate({ afterHours: { mode: e.target.value } })}
+                  >
+                    <option value="night_shift">Send to the night shift</option>
+                    <option value="assign_now">Assign now, call in the morning</option>
+                  </select>
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -683,7 +724,9 @@ export default function LeadAssignmentPage() {
                 </td>
                 <td data-th="Source" className="px-4 py-2.5"><ChannelBadge channel={l.channel} /></td>
                 <td data-th="Why" className="whitespace-normal px-4 py-2.5 text-slate-600">
-                  {l.ruleLabel || (l.manual ? 'Assigned by hand' : UNASSIGNED_REASONS[l.unassignedReason] || '—')}
+                  {l.manual ? 'Assigned by hand' : l.assignedTo
+                    ? <><span className="mr-1.5 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">Auto</span>{l.ruleLabel || ''}</>
+                    : l.ruleLabel || UNASSIGNED_REASONS[l.unassignedReason] || '—'}
                   {l.escalations?.length > 0 && (
                     <span className="ml-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
                       escalated

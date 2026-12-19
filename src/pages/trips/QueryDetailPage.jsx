@@ -1,6 +1,7 @@
 import { ClientPaged } from '../../components/ui/Pagination.jsx';
 import { openDocument, saveDocument, tripRef } from '../../lib/pdfFallback.js';
 import LeadQualityToggle from '../../components/leads/LeadQualityToggle.jsx';
+import { usePaymentAmountGuard } from '../../components/form/usePaymentAmountGuard.jsx';
 import { useState, useRef, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -313,7 +314,12 @@ const lostMut = useMutation({
   });
   const addCommentMut = useMutation({
     mutationFn: (payload) => commentsApi.create({ query: id, ...payload }),
-    onSuccess: () => { toast.success('Saved'); setCommentOpen(false); refreshComments(); },
+    onSuccess: (saved) => {
+      // Newest first, like the list: the new task shows at once instead of "none" until refetch.
+      if (saved?._id) qc.setQueryData(['comments', id], (old = []) => [saved, ...old.filter((c) => c._id !== saved._id)]);
+      toast.success('Saved'); setCommentOpen(false); refreshComments();
+      qc.invalidateQueries({ queryKey: ['tasks'] });
+    },
     onError: (e) => toast.error(e.message),
   });
   const toggleResolve = useMutation({ mutationFn: ({ cid, isResolved }) => commentsApi.update(cid, { isResolved }), onSuccess: refreshComments });
@@ -1631,10 +1637,12 @@ function LogPaymentModal({ inst, onClose, onSaved, edit = false }) {
 
   const taxAmount = taxBill ? Math.round(((Number(f.taxableValue) || 0) * (Number(f.gstPercent) || 0)) / 100 * 100) / 100 : 0;
   const finalAmount = taxBill ? Math.round(((Number(f.taxableValue) || 0) + taxAmount) * 100) / 100 : Number(f.paidAmount) || 0;
+  const guard = usePaymentAmountGuard(inst, taxBill ? finalAmount : f.paidAmount);
 
   const mut = useMutation({
     mutationFn: () => {
       const payload = {
+        ...guard.extra,
         paidOn: localInputToIso(f.paidOn),
         reference: f.reference,
         paidAmount: finalAmount,
@@ -1682,9 +1690,10 @@ function LogPaymentModal({ inst, onClose, onSaved, edit = false }) {
         ) : (
           <div>
             <label className="label">Paid Amount (INR)</label>
-            <input type="number" className="input" value={f.paidAmount} onChange={set('paidAmount')} />
+            <input type="number" min="0" className="input" value={f.paidAmount} onChange={set('paidAmount')} />
           </div>
         )}
+        {guard.ui}
 
         <div>
           <label className="label">Paid On</label>
@@ -1696,7 +1705,7 @@ function LogPaymentModal({ inst, onClose, onSaved, edit = false }) {
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <button onClick={onClose} className="btn-secondary">Cancel</button>
-          <button onClick={() => mut.mutate()} disabled={mut.isPending || !finalAmount} className="btn-primary">
+          <button onClick={() => mut.mutate()} disabled={mut.isPending || guard.blocked} className="btn-primary">
             {mut.isPending ? 'Saving…' : edit ? 'Save Changes' : 'Log Payment'}
           </button>
         </div>

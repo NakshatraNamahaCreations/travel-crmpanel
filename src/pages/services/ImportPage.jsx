@@ -7,7 +7,7 @@ import { cn } from '../../lib/cn.js';
 
 const TYPES = [
   { value: 'auto', label: 'Auto-detect', icon: Sparkles, hint: 'Figure out the type from the columns' },
-  { value: 'hotels', label: 'Hotels', icon: Hotel, hint: 'Hotel rate cards (Malé / Maafushi / Ari Atoll)' },
+  { value: 'hotels', label: 'Hotels', icon: Hotel, hint: 'Hotel rate cards' },
   { value: 'transport', label: 'Transport', icon: Bus, hint: 'Transport services & vehicle prices' },
   { value: 'activities', label: 'Activities', icon: Ticket, hint: 'Ferries & activities with ticket prices' },
 ];

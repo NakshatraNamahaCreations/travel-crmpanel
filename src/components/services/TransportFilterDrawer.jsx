@@ -83,10 +83,10 @@ export default function TransportFilterDrawer({ open, onClose, initial, onApply 
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="From (Start City)">
-              <input className="input" value={draft.from} onChange={(e) => set('from')(e.target.value)} placeholder="e.g. Malé" />
+              <input className="input" value={draft.from} onChange={(e) => set('from')(e.target.value)} placeholder="e.g. Airport" />
             </Field>
             <Field label="To (End City)">
-              <input className="input" value={draft.to} onChange={(e) => set('to')(e.target.value)} placeholder="e.g. Maafushi" />
+              <input className="input" value={draft.to} onChange={(e) => set('to')(e.target.value)} placeholder="e.g. City hotel" />
             </Field>
           </div>
 

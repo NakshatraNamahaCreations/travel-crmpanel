@@ -245,7 +245,7 @@ export default function TrackingLinksPage() {
               className="input"
               value={form.targetUrl}
               onChange={(e) => set({ targetUrl: e.target.value })}
-              placeholder="https://yoursite.com/maldives-packages"
+              placeholder="https://yoursite.com/holiday-packages"
               inputMode="url"
             />
             <p className="mt-1 text-[11px] text-slate-400">The full address, starting with https://</p>
@@ -267,7 +267,7 @@ export default function TrackingLinksPage() {
               className="input"
               value={form.service}
               onChange={(e) => set({ service: e.target.value })}
-              placeholder="Maldives package"
+              placeholder="Holiday package"
             />
           </div>
           <div>

@@ -6,6 +6,7 @@ export const installmentsApi = {
   summary: (params) => api.get('/installments/summary', { params }).then((r) => r.data.data),
   accounts: (search) => api.get('/installments/accounts', { params: { search } }).then((r) => r.data.data),
   create: (payload) => api.post('/installments', payload).then((r) => r.data.data),
+  balance: (id) => api.get(`/installments/${id}/balance`).then((r) => r.data.data),
   logPayment: (id, payload) => api.post(`/installments/${id}/log-payment`, payload).then((r) => r.data.data),
   editPayment: (id, payload) => api.patch(`/installments/${id}/payment`, payload).then((r) => r.data.data),
   undoPayment: (id) => api.delete(`/installments/${id}/payment`).then((r) => r.data.data),

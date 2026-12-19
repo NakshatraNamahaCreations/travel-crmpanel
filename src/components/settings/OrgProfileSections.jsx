@@ -197,6 +197,8 @@ export default function OrgProfileSections({ canEdit = true }) {
         supportPhones: (org.supportPhones || []).join(', '), emails: (org.emails || []).join(', '),
         website: org.website || '', gstin: org.gstin || '', brandPrefixCode: org.brandPrefixCode || '',
         colorTheme: org.colorTheme || '#1e56d6', autoLockDays: org.autoLockDays || 0,
+        advancePercent: org.paymentTerms?.advancePercent ?? 30,
+        balanceDaysBefore: org.paymentTerms?.balanceDaysBefore ?? 15,
       });
     }
   }, [org, basic]);
@@ -225,6 +227,7 @@ export default function OrgProfileSections({ canEdit = true }) {
       emails: basic.emails.split(',').map((s) => s.trim()).filter(Boolean),
       website: basic.website, gstin: normalizeGstin(basic.gstin), brandPrefixCode: basic.brandPrefixCode,
       colorTheme: basic.colorTheme, autoLockDays: Number(basic.autoLockDays) || 0,
+      paymentTerms: { advancePercent: Number(basic.advancePercent) || 0, balanceDaysBefore: Number(basic.balanceDaysBefore) || 0 },
     });
   };
 
@@ -285,6 +288,9 @@ export default function OrgProfileSections({ canEdit = true }) {
                 </div>
               </div>
               <div><label className="label">Auto Lock Trip After Past Days <span className="font-normal text-gray-400">(0 = not active)</span></label><input type="number" min="0" className="input" value={basic.autoLockDays} onChange={setB('autoLockDays')} /></div>
+              {/* Default instalment plan on the Convert page. */}
+              <div><label className="label">Advance to Confirm Booking (%) <span className="font-normal text-gray-400">(due on booking day)</span></label><input type="number" min="0" max="100" className="input" value={basic.advancePercent} onChange={setB('advancePercent')} /></div>
+              <div><label className="label">Balance Due Before Travel (days) <span className="font-normal text-gray-400">(rest of the amount)</span></label><input type="number" min="0" max="365" className="input" value={basic.balanceDaysBefore} onChange={setB('balanceDaysBefore')} /></div>
             </fieldset>
             {canEdit && <div className="mt-3 flex justify-end"><button onClick={saveBasic} disabled={saveMut.isPending} className="btn-primary">{saveMut.isPending ? 'Saving…' : 'Save Profile'}</button></div>}
           </>

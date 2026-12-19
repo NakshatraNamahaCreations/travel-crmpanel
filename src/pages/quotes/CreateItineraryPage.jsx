@@ -143,10 +143,17 @@ export default function CreateItineraryPage() {
     if (!q) return;
     const total = Math.max((q.nights || 0) + 1, q.days?.length || 0, 1);
     const byNo = new Map((q.days || []).map((d) => [d.dayNumber, d]));
+    // Older quotes had the cab's name added as a line to every day's text; the PDF prints
+    // transport on its own line now, so those lines are dropped here (and on the next save).
+    const key = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const cab = new Set((q.packages || []).flatMap((p) => (p.transports || []).flatMap((t) => [
+      t.serviceLocation, t.serviceType, [t.serviceType, t.startTime].filter(Boolean).join(' · '),
+    ])).map(key).filter(Boolean));
+    const clean = (text) => String(text || '').split('\n').filter((l) => !cab.has(key(l))).join('\n').trim();
     setDays(Array.from({ length: total }, (_, i) => {
       const d = byNo.get(i + 1) || {};
       const title = d.title && !/^day\s*\d+$/i.test(String(d.title).trim()) ? d.title : '';
-      return { dayNumber: i + 1, title, subtitle: d.subtitle || '', description: d.description || '', sightseeing: d.sightseeing || '', included: d.included || [], extras: d.extras || [] };
+      return { dayNumber: i + 1, title, subtitle: d.subtitle || '', description: clean(d.description), sightseeing: d.sightseeing || '', included: d.included || [], extras: d.extras || [] };
     }));
     setInclusions(q.inclusions || []);
     setExclusions(q.exclusions || []);

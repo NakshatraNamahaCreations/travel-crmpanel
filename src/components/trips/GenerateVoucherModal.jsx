@@ -84,6 +84,7 @@ export default function GenerateVoucherModal({ row, onClose }) {
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Hotel Address</div>
               <div className="text-slate-700">{info?.address || row.city || '—'}</div>
+              {info?.phone && <div className="text-xs text-slate-500">Ph: {info.phone}</div>}
             </div>
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Checkin Time</div>

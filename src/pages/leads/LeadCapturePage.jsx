@@ -37,7 +37,7 @@ const RECOMMENDED_OFF = ['msclkid', 'li_fat_id', 'ga_client_id'];
 const SAMPLES = [
   {
     label: 'Instagram ad',
-    url: 'https://yourtravelsite.com/maldives-packages?utm_source=ig&utm_medium=paid_social&utm_campaign=irs-meta-reels-maldives-202611&utm_content=reel-1&fbclid=IwZXh0bgNhZW0BMQABHZ',
+    url: 'https://yourtravelsite.com/holiday-packages?utm_source=ig&utm_medium=paid_social&utm_campaign=irs-meta-reels-holidays-202611&utm_content=reel-1&fbclid=IwZXh0bgNhZW0BMQABHZ',
     referrer: 'https://l.instagram.com/',
   },
   {
@@ -47,7 +47,7 @@ const SAMPLES = [
   },
   {
     label: 'Google search (free)',
-    url: 'https://yourtravelsite.com/blog/best-time-to-visit-maldives',
+    url: 'https://yourtravelsite.com/blog/best-time-to-visit-kashmir',
     referrer: 'https://www.google.com/',
   },
   {

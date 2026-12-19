@@ -1,6 +1,6 @@
 import { openDocument } from '../../lib/pdfFallback.js';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format, formatDistanceToNow } from 'date-fns';
 import { RefreshCw, Download, Phone, FileText, MessageSquarePlus, Check, Copy, Pencil } from 'lucide-react';
@@ -15,6 +15,7 @@ import { cn } from '../../lib/cn.js';
 import { tripNo, localInputToIso } from '../../lib/format.js';
 import Modal from '../../components/ui/Modal.jsx';
 import AccountSelect from '../../components/form/AccountSelect.jsx';
+import { usePaymentAmountGuard } from '../../components/form/usePaymentAmountGuard.jsx';
 
 // Bank accounts (config) + trip/guest accounts (API) merged for the debit/credit pickers.
 const bankOptions = () => company.bankAccounts.map((label) => ({ type: 'bank', label, subtitle: 'Manage transactions for the associate bank account' }));
@@ -83,9 +84,11 @@ function LogPaymentModal({ inst, direction, onClose, onSaved, edit = false }) {
   const total = rows.reduce((s, r) => s + (r.amount || 0), 0);
   const paidTotal = rows.filter((r) => r.paid).reduce((s, r) => s + (r.paidAmount || r.amount || 0), 0);
 
+  const guard = usePaymentAmountGuard(inst, f.paidAmount);
+
   const mut = useMutation({
     mutationFn: () => {
-      const payload = { ...f, paidAmount: Number(f.paidAmount), paidOn: localInputToIso(f.paidOn) };
+      const payload = { ...f, ...guard.extra, paidAmount: Number(f.paidAmount), paidOn: localInputToIso(f.paidOn) };
       return edit ? installmentsApi.editPayment(inst._id, payload) : installmentsApi.logPayment(inst._id, payload);
     },
     onSuccess: () => { toast.success(edit ? 'Payment updated' : 'Payment logged'); onSaved(); },
@@ -142,14 +145,14 @@ function LogPaymentModal({ inst, direction, onClose, onSaved, edit = false }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <div><label className="label">Debit Account</label><AccountSelect value={f.debitAccount} onChange={setVal('debitAccount')} accounts={accountOpts} /></div>
             <div><label className="label">Credit Account</label><AccountSelect value={f.creditAccount} onChange={setVal('creditAccount')} accounts={accountOpts} /></div>
-            <div><label className="label">Paid Amount ({inst.currency})</label><input type="number" className="input" value={f.paidAmount} onChange={set('paidAmount')} /></div>
+            <div><label className="label">Paid Amount ({inst.currency})</label><input type="number" min="0" className="input" value={f.paidAmount} onChange={set('paidAmount')} />{guard.ui}</div>
             <div><label className="label">Paid on</label><input type="datetime-local" className="input" value={f.paidOn} onChange={set('paidOn')} /></div>
             <div className="sm:col-span-2"><label className="label">Reference Id <span className="label-optional">(optional)</span></label><input className="input" value={f.reference} onChange={set('reference')} placeholder="Reference Id of the payment" /></div>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <button onClick={() => mut.mutate()} disabled={mut.isPending} className="btn-primary">{mut.isPending ? 'Saving…' : 'Save'}</button>
+          <button onClick={() => mut.mutate()} disabled={mut.isPending || guard.blocked} className="btn-primary">{mut.isPending ? 'Saving…' : 'Save'}</button>
           <button onClick={onClose} className="text-sm font-medium text-slate-600 hover:text-slate-900">Cancel</button>
         </div>
       </div>
@@ -335,7 +338,9 @@ function CommentModal({ inst, onClose, onSaved }) {
 
 export default function PaymentsLedgerPage({ direction }) {
   const { can, hasRole } = useAuth();
-  const [filter, setFilter] = useState('all');
+  // ?filter=overdue (dashboard links) opens that tab.
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState(() => (TABS.some(([k]) => k === params.get('filter')) ? params.get('filter') : 'all'));
   const [search, setSearch] = useState('');
   const [logFor, setLogFor] = useState(null);
   const [editFor, setEditFor] = useState(null); // paid instalment whose payment is being corrected
@@ -365,6 +370,9 @@ export default function PaymentsLedgerPage({ direction }) {
     qc.invalidateQueries({ queryKey: ['inst-schedule'] });
     qc.invalidateQueries({ queryKey: ['bookings'] });
     qc.invalidateQueries({ queryKey: ['dashboard'] });
+    // The trip page's Payments / Profit tabs and the booking header.
+    qc.invalidateQueries({ queryKey: ['inst'] });
+    qc.invalidateQueries({ queryKey: ['booking'] });
   };
 
   const verifyMut = useMutation({

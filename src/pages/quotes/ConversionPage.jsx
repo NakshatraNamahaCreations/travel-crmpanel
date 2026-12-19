@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Bed, Star, Calendar, Users, Plus, X, AlertTriangle, Share2 } from 'lucide-react';
-import { format, formatDistanceToNow, addDays } from 'date-fns';
+import { ArrowLeft, Bed, Star, Calendar, Users, Plus, X, AlertTriangle, Share2, Bus, Ticket } from 'lucide-react';
+import { format, formatDistanceToNow, addDays, subDays } from 'date-fns';
+import { orgProfileApi } from '../../api/orgProfile.js';
 import toast from 'react-hot-toast';
 import { quotesApi } from '../../api/quotes.js';
 import { queriesApi } from '../../api/queries.js';
 import { bookingsApi } from '../../api/bookings.js';
+import { inclusionExclusionApi } from '../../api/masterData.js';
+import { company } from '../../config/company.js';
 import { tripNo } from '../../lib/format.js';
 import { groupHotelOptions } from '../../lib/pricing.js';
 import { cn } from '../../lib/cn.js';
@@ -14,6 +17,13 @@ import { cn } from '../../lib/cn.js';
 const pkgOf = (quote) => quote?.packages?.[quote.selectedPackageIndex || 0] || quote?.packages?.[0] || null;
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 const ord = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
+// "1st–5th" for a run of days, else "1st, 3rd".
+const dayList = (days) => {
+  const ds = [...new Set(days)].sort((a, b) => a - b);
+  if (ds.length > 2 && ds.every((d, i) => !i || d === ds[i - 1] + 1)) return `${ord(ds[0])}–${ord(ds[ds.length - 1])}`;
+  return ds.map(ord).join(', ') || '—';
+};
+const itemsTotal = (items) => (items || []).reduce((s, it) => s + (it.amount || (it.qty || 0) * (it.rate || 0)), 0);
 
 // Two-column section: sticky explainer rail on the left, content card on the right.
 /** "2 Adults, 1 Child (5 yrs)" — children were left off, so a family read as two adults. */
@@ -52,12 +62,33 @@ export default function ConversionPage() {
   const [comment, setComment] = useState('');
   const [verified, setVerified] = useState(false);
 
-  // Default schedule: one full-amount instalment due today.
+  // Company default inclusion/exclusion lines: a quote with empty lists prints these.
+  const { data: incExcData } = useQuery({
+    queryKey: ['inclusion-exclusions', 'defaults'],
+    queryFn: () => inclusionExclusionApi.list({ limit: 200 }),
+    staleTime: 60_000,
+  });
+
+  // Company payment terms (Settings › Organization profile): advance % and balance days.
+  const orgQ = useQuery({ queryKey: ['org-profile'], queryFn: orgProfileApi.get });
+
+  // Default schedule: the company's advance % due today, the balance N days before travel —
+  // never after travel, and today when travel is sooner (or the date is not set).
   useEffect(() => {
-    if (total > 0 && !rows.length) {
-      setRows([{ amount: total, percent: 100, dueDate: format(new Date(), 'yyyy-MM-dd') }]);
-    }
-  }, [total]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!(total > 0) || rows.length || !q || !quote || !orgQ.isFetched) return;
+    const terms = orgQ.data?.paymentTerms || {};
+    const advPct = Math.min(100, Math.max(0, Number(terms.advancePercent ?? 30)));
+    const days = Math.max(0, Number(terms.balanceDaysBefore ?? 15));
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const start = quote.startDate || q.startDate;
+    let balanceDue = start ? format(subDays(new Date(start), days), 'yyyy-MM-dd') : today;
+    if (balanceDue < today) balanceDue = today;
+    const advance = Math.round((total * advPct) / 100);
+    const next = [];
+    if (advance > 0) next.push({ amount: advance, percent: pct(advance), dueDate: today });
+    if (total - advance > 0) next.push({ amount: total - advance, percent: pct(total - advance), dueDate: balanceDue });
+    setRows(next);
+  }, [total, q, quote, orgQ.isFetched]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pct = (amount) => (total ? +((Number(amount) / total) * 100).toFixed(1) : 0);
   const setRow = (i, patch) => setRows((prev) => {
@@ -98,6 +129,9 @@ export default function ConversionPage() {
       toast.success(`Trip converted — booking #${b.bookingNumber || ''} created`);
       qc.invalidateQueries({ queryKey: ['query', queryId] });
       qc.invalidateQueries({ queryKey: ['quotes', queryId] });
+      // The trip page may hold pre-convert copies of these (no bookings, no instalments).
+      ['quote-full', 'inst', 'service-bookings', 'comments', 'booking', 'bookings', 'quote-diff', 'activity-log']
+        .forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       navigate(`/trips/${queryId}`);
     },
     onError: (e) => toast.error(e.message),
@@ -116,6 +150,19 @@ export default function ConversionPage() {
   if (lastDueAfterStart) warnings.push("The last instalment's due date is after the trip's start date. Generally, the full payment should be received before the trip starts to avoid payment issues during trip.");
 
   const gstNote = quote.taxPercent ? `(inc.${quote.taxPercent}% GST)` : '(exc. GST)';
+
+  // Empty inclusion/exclusion lists on a quote mean "print the company defaults",
+  // so they count as provided whenever defaults exist (same rule as the trip page).
+  const masterIncExc = (incExcData?.data || []).filter((i) => i.isActive !== false && i.text);
+  const hasIncExc = !!(quote.inclusions?.length || quote.exclusions?.length || masterIncExc.length
+    || company.defaultInclusions?.length || company.defaultExclusions?.length);
+  // A day counts as written when it has text beyond the bare "Day N" placeholder.
+  const hasDayWise = (quote.days || []).some((d) => String(d.description || '').trim() || (String(d.title || '').trim() && !/^day\s*\d+$/i.test(String(d.title).trim())));
+  const notProvided = [!hasIncExc && 'Inclusions/Exclusions', !hasDayWise && 'Daywise Schedule'].filter(Boolean);
+  // Cab rows: with "Same Cab Type for All" the vehicle lives on the package, not the row.
+  const sharedCab = pkg?.sameCabType ? (pkg.sharedCabItems || []).filter((it) => it.type) : [];
+  const vehicleOf = (t) => (sharedCab.length ? sharedCab : (t.items || []).filter((it) => it.type))
+    .map((it) => `${it.qty || 1} × ${it.type}`).join(', ');
 
   return (
     <div className="min-h-full bg-slate-50/70 pb-12">
@@ -198,6 +245,62 @@ export default function ConversionPage() {
               </div>
             )}
 
+            {/* Transport (cabs / transfers) */}
+            {pkg?.transports?.length > 0 && (
+              <div className="mt-4">
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50"><Bus size={14} className="text-brand-600" /></span>
+                  <p className="text-sm font-semibold text-slate-800">Transport</p>
+                </div>
+                <div className="rt-wrap overflow-hidden rounded-lg border border-slate-100">
+                  <table className="rt w-full text-sm">
+                    <thead className="text-left text-xs text-slate-400"><tr><th className="px-3 py-2 font-medium">Day(s)</th><th className="px-3 py-2 font-medium">Service</th><th className="px-3 py-2 font-medium">Vehicle</th><th className="px-3 py-2 text-right font-medium">Price</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pkg.transports.map((t, i) => (
+                        <tr key={i}>
+                          <td data-th="Day(s)" className="px-3 py-2 text-slate-600">{dayList(t.days?.length ? t.days : [t.day || 1])}</td>
+                          <td data-card="title" className="px-3 py-2">
+                            <span className="font-medium text-slate-900">{t.serviceLocation || t.serviceType || 'Transport'}</span>
+                            {t.serviceLocation && t.serviceType && <span className="text-xs text-slate-400"> · {t.serviceType}</span>}
+                          </td>
+                          <td data-th="Vehicle" className="px-3 py-2 text-slate-600">{vehicleOf(t) || '—'}</td>
+                          <td data-th="Price" className="px-3 py-2 text-right font-semibold text-slate-800">{inr(itemsTotal(t.items))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Activities / tickets */}
+            {pkg?.activities?.length > 0 && (
+              <div className="mt-4">
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50"><Ticket size={14} className="text-brand-600" /></span>
+                  <p className="text-sm font-semibold text-slate-800">Activities</p>
+                </div>
+                <div className="rt-wrap overflow-hidden rounded-lg border border-slate-100">
+                  <table className="rt w-full text-sm">
+                    <thead className="text-left text-xs text-slate-400"><tr><th className="px-3 py-2 font-medium">Day(s)</th><th className="px-3 py-2 font-medium">Activity</th><th className="px-3 py-2 font-medium">Tickets</th><th className="px-3 py-2 text-right font-medium">Price</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pkg.activities.map((a, i) => (
+                        <tr key={i}>
+                          <td data-th="Day(s)" className="px-3 py-2 text-slate-600">{dayList(a.days?.length ? a.days : [1])}</td>
+                          <td data-card="title" className="px-3 py-2">
+                            <span className="font-medium text-slate-900">{a.name || a.ticketType || 'Activity'}</span>
+                            {a.name && a.ticketType && <span className="text-xs text-slate-400"> · {a.ticketType}</span>}
+                          </td>
+                          <td data-th="Tickets" className="px-3 py-2 text-slate-600">{(a.items || []).map((it) => `${it.qty || 1} ${it.type || ''}`.trim()).join(', ') || '—'}</td>
+                          <td data-th="Price" className="px-3 py-2 text-right font-semibold text-slate-800">{inr(itemsTotal(a.items))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {/* Hotel special inclusions */}
             {pkg?.inclusions?.length > 0 && (
               <div className="mt-4">
@@ -228,7 +331,7 @@ export default function ConversionPage() {
               <div className="mt-4">
                 <div className="mb-2 flex items-center gap-2">
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50"><Star size={14} className="text-brand-600" /></span>
-                  <p className="text-sm font-semibold text-slate-800">Other Special Inclusions</p>
+                  <p className="text-sm font-semibold text-slate-800">Other Special Services</p>
                 </div>
                 <div className="rt-wrap overflow-hidden rounded-lg border border-slate-100">
                   <table className="rt w-full text-sm">
@@ -247,8 +350,8 @@ export default function ConversionPage() {
               </div>
             )}
 
-            {!(quote.inclusions?.length || quote.exclusions?.length) && (
-              <p className="mt-4 text-xs font-medium text-rose-500">Inclusions/Exclusions and Daywise Schedule not provided!</p>
+            {notProvided.length > 0 && (
+              <p className="mt-4 text-xs font-medium text-rose-500">{notProvided.join(' and ')} not provided!</p>
             )}
           </div>
         </Section>

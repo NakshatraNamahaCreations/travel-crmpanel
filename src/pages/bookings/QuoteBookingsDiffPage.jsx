@@ -92,7 +92,17 @@ export default function QuoteBookingsDiffPage() {
                     <td data-th="Team" className="px-4 py-3 text-slate-500">{b.owner?.name || '—'}</td>
                     <td data-th="Reservations" className="px-4 py-3">
                       {b.hasDiff
-                        ? <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">Diff</span>
+                        ? (
+                          <div>
+                            <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">Diff</span>
+                            {/* Quote services with no booking line (e.g. a special service) */}
+                            {b.missingLines?.length > 0 && (
+                              <div className="mt-1 text-[11px] text-amber-700" title={b.missingLines.map((m) => m.name).join(', ')}>
+                                Not booked: {b.missingLines.slice(0, 2).map((m) => m.name).join(', ')}{b.missingLines.length > 2 ? ` +${b.missingLines.length - 2}` : ''}
+                              </div>
+                            )}
+                          </div>
+                        )
                         : <span className="rounded border border-green-300 bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-700">In sync</span>}
                     </td>
                     <td data-th="Operations" className="px-4 py-3">

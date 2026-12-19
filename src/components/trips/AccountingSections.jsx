@@ -5,6 +5,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import AddressSearch from '../form/AddressSearch.jsx';
+import AsyncSelect from '../form/AsyncSelect.jsx';
+import { gstStateLabel, gstStateOf, gstStateFromText, gstStateFromGstin, searchGstStates } from '../../lib/gstStates.js';
 import { Plus, Pencil, Trash2, FileText, Info, RefreshCw, MessageSquare } from 'lucide-react';
 import { queriesApi } from '../../api/queries.js';
 import { quotesApi } from '../../api/quotes.js';
@@ -48,6 +50,51 @@ function amountInWords(num) {
 // "IDBI - **8013 - INR" style label for a bank account row.
 const bankLabel = (b) => [b.bank, b.accNo?.length > 4 ? `**${b.accNo.slice(-4)}` : b.accNo, b.currency || 'INR'].filter(Boolean).join(' - ');
 
+// The trip's own reference (THK19022); the padded trip number only when it has none.
+const tripRefOf = (q) => String(q?.referenceId || '').trim() || tripNo(q?.queryNumber);
+
+// Place of Supply default: the customer's state (from their location), else the
+// company's state (from its GSTIN or billing address). '' when neither says.
+function defaultPlaceOfSupply({ guestLocation, sellerGstin, sellerAddress }) {
+  const s = gstStateFromText(guestLocation) || gstStateFromGstin(sellerGstin) || gstStateFromText(sellerAddress);
+  return s ? gstStateLabel(s) : '';
+}
+
+// Place of Supply picker: the GST state / UT list with codes, searchable.
+function PlaceOfSupplyField({ value, onChange }) {
+  const known = gstStateOf(value);
+  return (
+    <div>
+      <label className="label">Place of Supply</label>
+      <AsyncSelect
+        loadOptions={searchGstStates}
+        value={value ? { _id: value, name: value } : null}
+        onChange={(v) => onChange(v ? v.name : '')}
+        placeholder="Search state, e.g. Jammu"
+      />
+      {value && !known && <p className="mt-1 text-xs text-amber-600">&ldquo;{value}&rdquo; is not a GST state. Pick one from the list.</p>}
+    </div>
+  );
+}
+
+// Warn (not block) when the Organization Profile lacks what an invoice prints.
+function OrgSetupWarning({ org, needBank = true }) {
+  if (!org) return null;
+  const missing = [];
+  if (!(org.billingAddresses || []).some((b) => String(b?.address || '').trim())) missing.push('billing address');
+  if (needBank && !(org.bankAccounts || []).some((b) => b?.accNo || b?.bank)) missing.push('bank account');
+  if (!missing.length) return null;
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+      <Info size={15} className="mt-0.5 shrink-0" />
+      <p>
+        No {missing.join(' or ')} in your company profile, so the invoice prints {missing.length > 1 ? 'them' : 'it'} blank.
+        Add {missing.length > 1 ? 'them' : 'it'} in <b>Settings &gt; Organization Profile</b>. You can still save this invoice.
+      </p>
+    </div>
+  );
+}
+
 export function ProformaSection({ queryId }) {
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -61,7 +108,14 @@ export function ProformaSection({ queryId }) {
 
   const saveMut = useMutation({
     mutationFn: (payload) => (payload._id ? proformaApi.update(payload._id, payload) : proformaApi.create({ ...payload, query: queryId })),
-    onSuccess: () => { toast.success('Proforma invoice saved'); setEditing(null); refresh(); },
+    onSuccess: (saved) => {
+      // Show the saved invoice at once, not "none" while the list refetches.
+      if (saved?._id) {
+        qc.setQueryData(['proforma', queryId], (old = []) => (old.some((x) => x._id === saved._id)
+          ? old.map((x) => (x._id === saved._id ? saved : x)) : [saved, ...old]));
+      }
+      toast.success('Proforma invoice saved'); setEditing(null); refresh();
+    },
     onError: (e) => toast.error(e.response?.data?.message || e.message),
   });
   const delMut = useMutation({
@@ -108,12 +162,12 @@ export function ProformaSection({ queryId }) {
         gstin: billing?.gstin || company.gstin || '',
       },
       buyer: { name: guestName, address: '' },
-      placeOfSupply: '',
+      placeOfSupply: defaultPlaceOfSupply({ guestLocation: q?.guest?.location, sellerGstin: billing?.gstin || org?.gstin || company.gstin, sellerAddress: billing?.address }),
       bankAccount: bank0 ? bankLabel(bank0) : '',
       dueDate: format(new Date(), 'yyyy-MM-dd'),
       overview: '',
       hideTaxBreakup: true,
-      items: [{ particular: `Trip#: ${tripNo(q?.queryNumber)}\n${dests} Tour Package\n${guestName} - ${meta}`, qty: 1, amount: total, hsn: '' }],
+      items: [{ particular: `Trip#: ${tripRefOf(q)}\n${dests} Tour Package\n${guestName} - ${meta}`, qty: 1, amount: total, hsn: '' }],
       specialNotes: '',
       terms: '',
     };
@@ -162,7 +216,7 @@ export function ProformaSection({ queryId }) {
                 </div>
               </div>
               <div className="flex justify-center bg-gray-100/60 p-6">
-                <InvoicePreview inv={inv} queryNumber={q?.queryNumber} org={org} />
+                <InvoicePreview inv={inv} queryNumber={q ? tripRefOf(q) : undefined} org={org} />
               </div>
             </div>
           ))}
@@ -198,7 +252,7 @@ function InvoicePreview({ inv, queryNumber, org }) {
         <div className="flex gap-6 text-right">
           <div><p className="text-[11px] text-gray-400">Issue Date</p><p className="font-bold">{dt(inv.createdAt)}</p></div>
           <div><p className="text-[11px] text-gray-400">Due Date</p><p className="font-bold">{dt(inv.dueDate || inv.createdAt)}</p></div>
-          <div><p className="text-[11px] text-gray-400">Trip ID</p><p className="font-bold">{queryNumber ?? inv.query?.queryNumber ?? '—'}</p></div>
+          <div><p className="text-[11px] text-gray-400">Trip ID</p><p className="font-bold">{queryNumber ?? (inv.query ? tripRefOf(inv.query) : '—')}</p></div>
         </div>
       </div>
       <div className="mt-4 flex justify-between gap-8">
@@ -305,6 +359,7 @@ function ProformaForm({ initial, org, pending, onCancel, onSave }) {
   return (
     <div className="space-y-5">
       <h3 className="font-semibold text-gray-900">{initial._id ? 'Edit Proforma Invoice' : 'Create New Proforma Invoice'}</h3>
+      <OrgSetupWarning org={org} />
 
       <div className="card p-4">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Invoice Options</p>
@@ -355,7 +410,7 @@ function ProformaForm({ initial, org, pending, onCancel, onSave }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <div><label className="label">Place of Supply</label><input className="input" placeholder="Type to search…" value={form.placeOfSupply || ''} onChange={(e) => set({ placeOfSupply: e.target.value })} /></div>
+        <PlaceOfSupplyField value={form.placeOfSupply || ''} onChange={(v) => set({ placeOfSupply: v })} />
         <div>
           <label className="label">Bank Account <span className="font-normal text-gray-400">(optional)</span></label>
           <select className="input" value={form.bankAccount || ''} onChange={(e) => set({ bankAccount: e.target.value })}>
@@ -440,7 +495,9 @@ function ProformaForm({ initial, org, pending, onCancel, onSave }) {
 export function GstInvoiceModal({ installment: ctx, open, onClose }) {
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const { data: org } = useQuery({ queryKey: ['org-profile'], queryFn: orgProfileApi.get, enabled: open });
+  const { data: org, isLoading: orgLoading } = useQuery({ queryKey: ['org-profile'], queryFn: orgProfileApi.get, enabled: open });
+  // The trip, for its reference (THK19022) and the customer's location.
+  const { data: trip, isLoading: tripLoading } = useQuery({ queryKey: ['query', ctx?.query], queryFn: () => queriesApi.get(ctx.query), enabled: open && !!ctx?.query });
   const { data: invoices = [], isLoading } = useQuery({
     queryKey: ['gst-invoices', ctx?._id || ctx?.query],
     queryFn: () => (ctx._id ? gstInvoiceApi.listForInstallment(ctx._id) : gstInvoiceApi.listForQuery(ctx.query)),
@@ -491,46 +548,59 @@ export function GstInvoiceModal({ installment: ctx, open, onClose }) {
     // directly), reuse that exact breakdown instead of backing it out again.
     const gstPercent = ctx.gstPercent || 5;
     const paid = ctx.paidAmount || ctx.amount || 0;
+    const sellerAddress = (org?.billingAddresses || []).find((b) => b.primary)?.address || (company.address || []).join('\n');
+    const sellerGstin = (org?.billingAddresses || []).find((b) => b.primary)?.gstin || org?.gstin || company.gstin || '';
+    const place = defaultPlaceOfSupply({ guestLocation: trip?.guest?.location || ctx.guest?.location, sellerGstin, sellerAddress });
+    const tripRef = trip ? tripRefOf(trip) : tripNo(ctx.tripId);
+    const dests = (trip?.destinations || []).map((d) => d.name).filter(Boolean);
+    const destText = (dests.length ? dests : (ctx.destinations || [])).join(', ');
+    // Same state as the seller → CGST + SGST; another state → IGST.
+    const sellerState = gstStateFromGstin(sellerGstin);
+    const placeState = gstStateOf(place);
     return {
       seller: {
         name: org?.officialName || company.name,
-        address: (org?.billingAddresses || []).find((b) => b.primary)?.address || (company.address || []).join('\n'),
+        address: sellerAddress,
         phone: org?.supportPhones?.[0] || company.phones?.[0] || '',
         email: org?.emails?.[0] || company.emails?.[0] || '',
         gstin: company.gstin || '',
         pan: '',
       },
       buyer: { name: guestName, address: '', email: '', gstin: '' },
-      placeOfSupply: (ctx.destinations || [])[0] || '',
+      placeOfSupply: place,
       paymentDate: ctx.paidOn ? format(new Date(ctx.paidOn), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
       paymentMode: '',
       invoiceDate: format(new Date(), 'yyyy-MM-dd'),
-      particulars: `Payment received towards Trip# ${ctx.tripId || ''} - ${(ctx.destinations || []).join(', ')} Package`,
+      particulars: `Payment received towards Trip# ${tripRef}${destText ? ` - ${destText} Package` : ''}`,
       hsn: '',
       // Back into a taxable value that grosses up to what was actually paid,
       // at the default rate — the agent can adjust either field. Skipped when
       // the payment already carries its own tax-bill breakdown.
       taxableValue: ctx.taxableValue != null ? ctx.taxableValue : Math.round((paid / (1 + gstPercent / 100)) * 100) / 100,
       gstPercent,
-      taxType: 'intra',
+      taxType: sellerState && placeState && sellerState.code !== placeState.code ? 'inter' : 'intra',
       amountReceived: paid,
       terms: [
         'This is a computer-generated invoice raised against payment received and does not require a signature.',
         'GST is charged at the rate applicable and in force on the date of this invoice.',
         'Payment received is subject to the cancellation and refund policy shared at the time of booking.',
         'Please verify all details on this invoice and report any discrepancy within 7 days of receipt.',
-        'Subject to Chennai jurisdiction only.',
+        'Subject to the jurisdiction of the courts where the seller is registered.',
       ].join('\n'),
       specialNotes: '',
     };
-  }, [ctx, org, guestName]);
+  }, [ctx, org, trip, guestName]);
 
   if (!open) return null;
   return (
     <Modal open onClose={onClose} title={ctx?.installmentNumber ? `GST Invoice — Instalment #${ctx.installmentNumber}` : 'GST Invoice — Full Payment'} width="max-w-2xl">
-      {editing ? (
+      {editing && editing === 'new' && (orgLoading || (ctx?.query && tripLoading)) ? (
+        // A new invoice's defaults (trip reference, place of supply) wait for the trip and profile.
+        <div className="py-10 text-center text-gray-400">Loading…</div>
+      ) : editing ? (
         <GstInvoiceForm
           initial={editing === 'new' ? defaults : editing}
+          org={org}
           pending={saveMut.isPending}
           onCancel={() => (invoices.length ? setEditing(null) : onClose())}
           onSave={(payload) => saveMut.mutate(editing === 'new' ? payload : { ...payload, _id: editing._id })}
@@ -570,7 +640,7 @@ export function GstInvoiceModal({ installment: ctx, open, onClose }) {
   );
 }
 
-function GstInvoiceForm({ initial, pending, onCancel, onSave }) {
+function GstInvoiceForm({ initial, org, pending, onCancel, onSave }) {
   const [form, setForm] = useState(() => ({
     ...initial,
     invoiceDate: initial.invoiceDate ? format(new Date(initial.invoiceDate), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
@@ -610,6 +680,7 @@ function GstInvoiceForm({ initial, pending, onCancel, onSave }) {
 
   return (
     <div className="space-y-4">
+      <OrgSetupWarning org={org} needBank={false} />
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <p className="text-sm font-bold text-gray-800">Seller</p>
@@ -632,7 +703,15 @@ function GstInvoiceForm({ initial, pending, onCancel, onSave }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div><label className="label">Place of Supply</label><input className="input" placeholder="e.g. Tamil Nadu" value={form.placeOfSupply || ''} onChange={(e) => set({ placeOfSupply: e.target.value })} /></div>
+        <PlaceOfSupplyField
+          value={form.placeOfSupply || ''}
+          onChange={(v) => {
+            // Same state as the seller's GSTIN → CGST + SGST, another state → IGST.
+            const seller = gstStateFromGstin(form.seller?.gstin);
+            const place = gstStateOf(v);
+            set({ placeOfSupply: v, ...(seller && place ? { taxType: seller.code === place.code ? 'intra' : 'inter' } : {}) });
+          }}
+        />
         <div><label className="label">Invoice Date</label><input type="date" className="input" value={form.invoiceDate || ''} onChange={(e) => set({ invoiceDate: e.target.value })} /></div>
         <div><label className="label">Payment Date</label><input type="date" className="input" value={form.paymentDate || ''} onChange={(e) => set({ paymentDate: e.target.value })} /></div>
         <div><label className="label">Payment Mode <span className="font-normal text-gray-400">(optional)</span></label><input className="input" placeholder="e.g. Bank Transfer" value={form.paymentMode || ''} onChange={(e) => set({ paymentMode: e.target.value })} /></div>
@@ -672,7 +751,7 @@ function GstInvoiceForm({ initial, pending, onCancel, onSave }) {
 
       <div><label className="label">Amount Received <span className="font-normal text-gray-400">(defaults to the Grand Total)</span></label><input type="number" className="input" placeholder={grandTotal} value={form.amountReceived ?? ''} onChange={(e) => set({ amountReceived: e.target.value })} /></div>
 
-      <div><label className="label">Terms &amp; Conditions <span className="font-normal text-gray-400">(optional, one per line)</span></label><textarea rows={3} className="input" placeholder={'e.g.\nGoods once sold will not be taken back.\nSubject to Chennai jurisdiction.'} value={form.terms || ''} onChange={(e) => set({ terms: e.target.value })} /></div>
+      <div><label className="label">Terms &amp; Conditions <span className="font-normal text-gray-400">(optional, one per line)</span></label><textarea rows={3} className="input" placeholder={'e.g.\nPayment received is subject to the cancellation policy.'} value={form.terms || ''} onChange={(e) => set({ terms: e.target.value })} /></div>
       <div><label className="label">Notes <span className="font-normal text-gray-400">(optional)</span></label><textarea rows={2} className="input" value={form.specialNotes || ''} onChange={(e) => set({ specialNotes: e.target.value })} /></div>
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -695,21 +774,28 @@ function GstInvoiceForm({ initial, pending, onCancel, onSave }) {
 export function ProfitSection({ queryId, onGoToPayments }) {
   const { data: quotes = [] } = useQuery({ queryKey: ['quotes', queryId], queryFn: () => quotesApi.listForQuery(queryId) });
   const { data: sbs = [] } = useQuery({ queryKey: ['service-bookings', queryId], queryFn: () => serviceBookingsApi.list(queryId) });
-  const { data: instData } = useQuery({ queryKey: ['inst-all', queryId], queryFn: () => installmentsApi.list({ query: queryId, limit: 100 }) });
+  // Under ['inst', queryId] so logging / undoing a payment on the Payments tab refreshes this too.
+  const { data: instData } = useQuery({ queryKey: ['inst', queryId, 'all'], queryFn: () => installmentsApi.list({ query: queryId, limit: 100 }) });
   const [showIncomplete, setShowIncomplete] = useState(false);
 
   const accepted = quotes.find((x) => x.status === 'accepted') || quotes[0];
   const packageAmount = accepted?.pricing?.total || 0;
   const tax = accepted?.pricing?.tax || 0;
 
+  // Same sum as the server's trip profit (utils/salesMetrics.js), so the Sales Report, Dashboard
+  // and Lead Sources show this trip's profit exactly as here: package − every booking line not
+  // dropped (pending ones at their price) − estimated tax. No lines yet → the quote's cost sheet.
   const active = sbs.filter((s) => s.status !== 'cancelled');
   const pending = active.filter((s) => s.status !== 'booked');
-  const bookedCost = active.filter((s) => s.status === 'booked').reduce((s2, x) => s2 + (x.price || 0), 0);
+  const bookedCost = active.length
+    ? active.reduce((s2, x) => s2 + (x.price || 0), 0)
+    : (accepted?.costItems || []).reduce((s2, x) => s2 + (Number(x.amount) || 0), 0);
   const complete = active.length > 0 && pending.length === 0;
-  const showNumbers = complete || showIncomplete;
+  // The line-by-line table waits until every line is booked, unless asked for.
+  const showLines = complete || showIncomplete;
 
-  const profit = showNumbers ? packageAmount - tax - bookedCost : 0;
-  const profitPct = showNumbers && packageAmount ? (profit / packageAmount) * 100 : 0;
+  const profit = Math.round(packageAmount) - Math.round(tax) - Math.round(bookedCost);
+  const profitPct = packageAmount ? (profit / packageAmount) * 100 : 0;
 
   const transactions = (instData?.data || []).filter((r) => r.paid);
 
@@ -732,13 +818,13 @@ export function ProfitSection({ queryId, onGoToPayments }) {
         <Tile label="Package Amount"><span className="mr-1 text-[11px] font-semibold text-gray-400">INR</span>{packageAmount.toLocaleString('en-IN')}</Tile>
         <Tile
           label="Bookings"
-          sub={!complete && <p className="mt-1 flex items-center gap-1 text-xs text-amber-600">⚠ Some bookings are still pending.</p>}
+          sub={!complete && <p className="mt-1 flex items-center gap-1 text-xs text-amber-600">⚠ {active.length ? `${pending.length} pending, counted at quoted price.` : 'No bookings yet, from the quote cost sheet.'}</p>}
         >
-          {showNumbers ? <><span className="mr-1 text-[11px] font-semibold text-gray-400">INR</span>{bookedCost.toLocaleString('en-IN')}</> : 'N/A'}
+          <span className="mr-1 text-[11px] font-semibold text-gray-400">INR</span>{bookedCost.toLocaleString('en-IN')}
         </Tile>
         <Tile label={`Estm. Tax (${accepted?.taxPercent ?? 5}%)`}><span className="mr-1 text-[11px] font-semibold text-gray-400">INR</span>{tax.toLocaleString('en-IN')}</Tile>
-        <Tile label="Estm. Profit"><span className="mr-1 text-[11px] font-semibold text-gray-400">INR</span><span className={cn(showNumbers && profit < 0 && 'text-red-600')}>{profit.toLocaleString('en-IN')}</span></Tile>
-        <Tile label="Estm. Profit %"><span className={cn(showNumbers && profit < 0 && 'text-red-600')}>{profitPct.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</span><span className="text-xs text-gray-400">%</span></Tile>
+        <Tile label="Estm. Profit"><span className="mr-1 text-[11px] font-semibold text-gray-400">INR</span><span className={cn(profit < 0 && 'text-red-600')}>{profit.toLocaleString('en-IN')}</span></Tile>
+        <Tile label="Estm. Profit %"><span className={cn(profit < 0 && 'text-red-600')}>{profitPct.toLocaleString('en-IN', { maximumFractionDigits: 1 })}</span><span className="text-xs text-gray-400">%</span></Tile>
       </div>
 
       <h3 className="mb-2 mt-7 font-semibold text-gray-900">Profit Report</h3>
@@ -755,7 +841,7 @@ export function ProfitSection({ queryId, onGoToPayments }) {
         <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800">All services are booked — the report below is final.</div>
       )}
 
-      {showNumbers && active.length > 0 && (
+      {showLines && active.length > 0 && (
         <div className="rt-wrap card card-flush mt-3 overflow-x-auto">
           <ClientPaged rows={active}>{(pageRows) => (
           <table className="rt w-full text-sm">
@@ -772,7 +858,7 @@ export function ProfitSection({ queryId, onGoToPayments }) {
                 </tr>
               ))}
               <tr className="bg-slate-50">
-                <td data-card="title" colSpan={3} className="px-4 py-2.5 text-right font-bold text-gray-700">Booked Cost</td>
+                <td data-card="title" colSpan={3} className="px-4 py-2.5 text-right font-bold text-gray-700">{complete ? 'Booked Cost' : 'Total Cost (pending at quoted price)'}</td>
                 <td className="px-4 py-2.5 text-right font-bold text-gray-900">{bookedCost.toLocaleString('en-IN')}</td>
               </tr>
             </tbody>

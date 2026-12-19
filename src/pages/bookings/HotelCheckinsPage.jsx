@@ -101,7 +101,7 @@ export default function HotelCheckinsPage() {
 
   const updMut = useMutation({
     mutationFn: ({ id, patch }) => serviceBookingsApi.update(id, patch),
-    onSuccess: () => { setTagRow(null); setStatusRow(null); qc.invalidateQueries({ queryKey: ['hotel-checkins'] }); },
+    onSuccess: () => { setTagRow(null); setStatusRow(null); qc.invalidateQueries({ queryKey: ['hotel-checkins'] }); qc.invalidateQueries({ queryKey: ['service-bookings'] }); qc.invalidateQueries({ queryKey: ['hotel-bookings'] }); },
     onError: (e) => toast.error(e.message),
   });
 

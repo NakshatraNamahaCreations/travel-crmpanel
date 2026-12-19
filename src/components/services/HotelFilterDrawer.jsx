@@ -78,7 +78,7 @@ export default function HotelFilterDrawer({ open, onClose, initial, onApply }) {
           </Field>
 
           <Field label="Location (City)">
-            <input className="input" value={draft.location} onChange={(e) => set('location')(e.target.value)} placeholder="e.g. Maafushi" />
+            <input className="input" value={draft.location} onChange={(e) => set('location')(e.target.value)} placeholder="e.g. city or area" />
           </Field>
 
           <Field label="Room Types">

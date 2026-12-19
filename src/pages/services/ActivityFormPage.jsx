@@ -159,7 +159,7 @@ export default function ActivityFormPage() {
           {/* Activity Details */}
           <FormSection icon={MapPin} title="Activity Details" description="Please provide basic details regarding the activity.">
             <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
-              <div><label className="label">Name</label><input className="input" value={form.name} onChange={setEvt('name')} placeholder="e.g. Malé To Maafushi : Private Speedboat" /></div>
+              <div><label className="label">Name</label><input className="input" value={form.name} onChange={setEvt('name')} placeholder="e.g. City Sightseeing : Private Car" /></div>
               <div>
                 <label className="label">Kind</label>
                 <select className="input" value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))}>

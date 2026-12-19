@@ -11,9 +11,9 @@ import { downloadCsv } from '../../lib/downloadCsv.js';
 const TEMPLATE = [
   ['Name', 'Service', 'Description', 'Open Time', 'Close Time', 'Duration(Mins)', 'Slots', 'Season 1 (Ops): 1 Jul 2026 - 30 Sep 2026', '', 'Season 2: 13 Oct 2026 - 24 Oct 2026', ''],
   ['', '', '', '', '', '', '', 'Adult', 'Child (6-12)', 'Adult', 'Child (6-12)'],
-  ['Malé To Maafushi', 'Private Speedboat : Premium', 'Details for this Activity Service', '08:00', '16:00', '90', '08:00,10:45', '2200', '3000', '2500', '3500'],
-  ['Malé To Maafushi', 'Private Speedboat : Deluxe', '', '', '(Mon)', '90', '', '3000', '4000', '3500', '4500'],
-  ['Maafushi To Ari Atoll', 'Private Speedboat', '', '', '-', '120', '-', '2100', '3200', '2500', '3500'],
+  ['Sunset Boat Ride', 'Private Boat : Premium', 'Details for this Activity Service', '08:00', '16:00', '90', '08:00,10:45', '2200', '3000', '2500', '3500'],
+  ['Sunset Boat Ride', 'Private Boat : Deluxe', '', '', '(Mon)', '90', '', '3000', '4000', '3500', '4500'],
+  ['City Heritage Walk', 'Guided Group Tour', '', '', '-', '120', '-', '2100', '3200', '2500', '3500'],
 ];
 
 // Short per-column labels for the mobile card view of the preview table.

@@ -16,7 +16,7 @@ const PAGE_SIZE = 20;
 
 const EMPTY_FILTERS = { region: '' };
 const FILTER_FIELDS = [
-  { key: 'region', label: 'Region', type: 'text', placeholder: 'e.g. Maldives' },
+  { key: 'region', label: 'Region', type: 'text', placeholder: 'e.g. North India' },
 ];
 
 const INCLUDED_PRESETS = ['Breakfast', 'Lunch', 'Dinner', 'Transfer', 'Sightseeing', 'Entry tickets', 'Guide', 'Activity'];
@@ -97,9 +97,9 @@ function DestinationForm({ existing, onSaved }) {
 
       {tab === 'details' && (
         <div className="space-y-3">
-          <div><label className="label">Name</label><input className="input" value={f.name} onChange={set('name')} placeholder="e.g. Maafushi" autoFocus /></div>
+          <div><label className="label">Name</label><input className="input" value={f.name} onChange={set('name')} placeholder="e.g. Srinagar" autoFocus /></div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div><label className="label">Region</label><input className="input" value={f.region} onChange={set('region')} placeholder="e.g. Maldives" /></div>
+            <div><label className="label">Region</label><input className="input" value={f.region} onChange={set('region')} placeholder="e.g. North India" /></div>
             <div><label className="label">Country</label><input className="input" value={f.country} onChange={set('country')} /></div>
           </div>
         </div>
@@ -193,7 +193,7 @@ function DestinationForm({ existing, onSaved }) {
                 >
                   {POLICY_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
                 </select>
-                <input className="input min-w-[160px] flex-1" value={p.title} onChange={(e) => setPolicy(i, { title: e.target.value })} placeholder="Title, e.g. Maldives Cancellation Policy" />
+                <input className="input min-w-[160px] flex-1" value={p.title} onChange={(e) => setPolicy(i, { title: e.target.value })} placeholder="Title, e.g. Cancellation Policy" />
                 <button type="button" onClick={() => setPolicies((ps) => ps.filter((_, j) => j !== i))} className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Remove policy"><Trash2 size={15} /></button>
               </div>
               <textarea

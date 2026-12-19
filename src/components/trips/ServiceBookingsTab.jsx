@@ -403,6 +403,19 @@ function StatusSelect({ row, onChange, saving }) {
   );
 }
 
+// A service that runs on several days (a cab kept for the whole trip) is one line;
+// spell out every day it covers: "Days 1–5 · 15 Mar – 19 Mar (5 days)".
+function dayRange(r, startDate) {
+  const days = [...new Set(r.days || [])].sort((a, b) => a - b);
+  if (days.length < 2) return '';
+  const contiguous = days.every((d, i) => !i || d === days[i - 1] + 1);
+  const label = contiguous ? `Days ${days[0]}–${days[days.length - 1]}` : `Days ${days.join(', ')}`;
+  const base = startDate || r.checkIn;
+  const first = base ? addDays(new Date(base), startDate ? days[0] - 1 : 0) : null;
+  const last = first ? addDays(first, days[days.length - 1] - days[0]) : null;
+  return `${label}${first && contiguous ? ` · ${format(first, 'd MMM')} – ${format(last, 'd MMM')}` : ''} (${days.length} days)`;
+}
+
 // Day-grouped operational services (Sembark-style: day chip left, service rows right).
 function OperationalGroups({ rows, startDate, onStatus, onEdit, onDelete }) {
   // Older rows have no `day` — derive it from checkIn vs trip start.
@@ -439,6 +452,7 @@ function OperationalGroups({ rows, startDate, onStatus, onEdit, onDelete }) {
                   <div key={r._id} className="flex items-start gap-4 px-4 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-brand-700">{[r.name, serviceType].filter(Boolean).join(' - ')}</p>
+                      {dayRange(r, startDate) && <p className="mt-0.5 text-xs font-medium text-amber-700">{dayRange(r, startDate)}</p>}
                       <div className="mt-1 flex items-center gap-1 text-[11px] text-gray-400">
                         <User size={10} /> {r.bookedBy?.name || '—'}{r.updatedAt ? ` • ${ago(r.updatedAt)}` : ''}
                       </div>
@@ -480,7 +494,28 @@ export default function ServiceBookingsTab({ queryId, quote, startDate, guest, q
     queryFn: () => serviceBookingsApi.list(queryId, sub),
     enabled: !!queryId,
   });
-  const refresh = () => qc.invalidateQueries({ queryKey: ['service-bookings', queryId] });
+  // The same lines show on the profit report, vouchers and the Bookings pages.
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['service-bookings', queryId] });
+    qc.invalidateQueries({ queryKey: ['hotel-bookings'] });
+    qc.invalidateQueries({ queryKey: ['hotel-checkins'] });
+    qc.invalidateQueries({ queryKey: ['quote-diff'] });
+  };
+  // Put the saved line straight into every cached list so the new status shows at once.
+  const putRow = (item) => {
+    if (!item?._id) return;
+    qc.setQueriesData({ queryKey: ['service-bookings', queryId] }, (old) => (Array.isArray(old) ? old.map((r) => (r._id === item._id ? item : r)) : old));
+  };
+
+  const syncMut = useMutation({
+    mutationFn: () => serviceBookingsApi.resync(queryId, quote._id),
+    onSuccess: (s) => {
+      const parts = [s?.added && `${s.added} added`, s?.updated && `${s.updated} updated`, s?.removed && `${s.removed} removed`, s?.flagged && `${s.flagged} flagged`].filter(Boolean);
+      toast.success(parts.length ? `Bookings synced: ${parts.join(', ')}` : 'Bookings already match the quote');
+      refresh();
+    },
+    onError: (e) => toast.error(e.message),
+  });
 
   const genMut = useMutation({
     // Generate all kinds at once (no kind param) so one click fills Hotels + Operational + Flights.
@@ -490,7 +525,7 @@ export default function ServiceBookingsTab({ queryId, quote, startDate, guest, q
   });
   const updMut = useMutation({
     mutationFn: ({ id, patch }) => serviceBookingsApi.update(id, patch),
-    onSuccess: () => { setEditRow(null); refresh(); },
+    onSuccess: (item) => { putRow(item); setEditRow(null); refresh(); },
     onError: (e) => toast.error(e.message),
   });
   const delMut = useMutation({
@@ -519,6 +554,16 @@ export default function ServiceBookingsTab({ queryId, quote, startDate, guest, q
       <div className="min-w-0 flex-1">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-base font-semibold text-gray-900">{title}</h3>
+          {quote?.status === 'accepted' && rows.length > 0 && (
+            <button
+              onClick={() => syncMut.mutate()}
+              disabled={syncMut.isPending}
+              className="btn-secondary text-xs disabled:opacity-50"
+              title="Add any quote service that has no booking line yet (special services, activities); lines already worked on are flagged, not changed"
+            >
+              <Sparkles size={12} /> {syncMut.isPending ? 'Syncing…' : 'Sync with quote'}
+            </button>
+          )}
         </div>
 
         {isLoading ? (

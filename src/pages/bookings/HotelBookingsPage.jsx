@@ -468,7 +468,12 @@ export default function HotelBookingsPage() {
         : b.hasServiceBookings && b.hotels.length > 0 && b.bookedCount >= b.hotels.length))
     : allItems;
   const meta = data?.meta;
-  const refresh = () => qc.invalidateQueries({ queryKey: ['hotel-bookings'] });
+  // The trip's Services Bookings tab and profit report read the same lines.
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['hotel-bookings'] });
+    qc.invalidateQueries({ queryKey: ['service-bookings'] });
+    qc.invalidateQueries({ queryKey: ['hotel-checkins'] });
+  };
 
   const updMut = useMutation({
     mutationFn: ({ id, patch }) => serviceBookingsApi.update(id, patch),

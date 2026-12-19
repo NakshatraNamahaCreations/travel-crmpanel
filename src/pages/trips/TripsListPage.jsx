@@ -537,7 +537,7 @@ export default function TripsListPage() {
         <AddFollowUpModal
           query={followFor}
           onClose={() => setFollowFor(null)}
-          onSaved={() => { setFollowFor(null); refresh(); }}
+          onSaved={() => { setFollowFor(null); refresh(); qc.invalidateQueries({ queryKey: ['comments'] }); qc.invalidateQueries({ queryKey: ['tasks'] }); }}
         />
       )}
     </div>

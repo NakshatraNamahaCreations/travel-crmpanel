@@ -69,21 +69,29 @@ export default function AsyncSelect({
   const selected = isMulti ? (Array.isArray(value) ? value : []) : value ? [value] : [];
   const selectedIds = selected.map(getId);
 
-  // Debounced fetch when the dropdown is open.
+  // Callers often pass an inline loadOptions, a new function on every parent render. Kept in a
+  // ref so a parent re-render does not restart the search and leave the list on "Searching…".
+  const loadRef = useRef(loadOptions);
+  loadRef.current = loadOptions;
+
+  // Fetch when the dropdown is open: at once on open (empty box), debounced while typing.
   useEffect(() => {
-    if (!open) return;
+    // Closed: drop the list, so a reopen never offers rows from an older filter.
+    if (!open) { setOptions((o) => (o.length ? [] : o)); return; }
     let active_ = true;
     setLoading(true);
     const t = setTimeout(() => {
-      Promise.resolve(loadOptions(search))
+      Promise.resolve()
+        .then(() => loadRef.current(search))
         .then((opts) => active_ && setOptions(opts || []))
+        .catch(() => active_ && setOptions([]))
         .finally(() => active_ && setLoading(false));
-    }, 220);
+    }, search ? 220 : 0);
     return () => {
       active_ = false;
       clearTimeout(t);
     };
-  }, [search, open, loadOptions]);
+  }, [search, open]);
 
   useEffect(() => {
     const close = (e) => {
@@ -283,7 +291,9 @@ export default function AsyncSelect({
             ref={listRef}
             className="max-h-[196px] overflow-auto overscroll-contain py-0.5"
           >
-            {loading && (
+            {/* The last results stay listed while the next search runs, so a typed letter
+                never blanks the list; "Searching…" only shows when there is nothing yet. */}
+            {loading && !available.length && (
               <li className="flex items-center gap-2 px-2.5 py-1 text-[12.5px] leading-[18px] text-slate-400">
                 <Loader2 size={13} className="animate-spin" /> Searching…
               </li>
@@ -295,7 +305,7 @@ export default function AsyncSelect({
               </li>
             )}
 
-            {!loading && available.map((opt, i) => {
+            {available.map((opt, i) => {
               const on = i === active;
               const chosen = selectedIds.includes(getId(opt));
               return (
