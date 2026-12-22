@@ -6,8 +6,11 @@ import {
   Building2, Users, FileText, BriefcaseBusiness, Wallet, Receipt,
   Download, RefreshCw, Search, ChevronUp, ChevronDown, AlertCircle,
   AlarmClock, CheckCircle2, CreditCard, Mail, Phone, MessageCircle,
+  Hotel, Bus, Store, BedDouble,
 } from 'lucide-react';
 import { ownerApi } from '../../api/owner.js';
+import { ownerSuppliersApi } from '../../api/supplier.js';
+import { StatusPill, inr as rupees } from '../../components/supplier/SupplierFields.jsx';
 import { downloadCsv } from '../../lib/downloadCsv.js';
 import { ago } from '../../lib/ago.js';
 import { SubscriptionBadge } from './CompaniesListPage.jsx';
@@ -342,6 +345,74 @@ function LoginsPanel({ companies, totals }) {
   );
 }
 
+// Supplier Marketplace at a glance: suppliers waiting, and the latest hotels and vehicles
+// they added. Loads on its own so a marketplace hiccup never hides the platform overview.
+function MarketplacePanel() {
+  const hotels = useQuery({ queryKey: ['owner-listings', 'hotel', 'overview'], queryFn: () => ownerSuppliersApi.listings({ kind: 'hotel', limit: 5 }), retry: false });
+  const vehicles = useQuery({ queryKey: ['owner-listings', 'vehicle', 'overview'], queryFn: () => ownerSuppliersApi.listings({ kind: 'vehicle', limit: 5 }), retry: false });
+  const suppliers = useQuery({ queryKey: ['owner-suppliers', 'overview'], queryFn: () => ownerSuppliersApi.list({ status: 'pending', limit: 1 }), retry: false });
+  if (hotels.error && vehicles.error) return null;
+  const sum = hotels.data?.summary || vehicles.data?.summary;
+  const counts = suppliers.data?.counts || {};
+  const minPrice = (rooms = []) => {
+    const p = rooms.map((r) => r.basePrice).filter((x) => x != null);
+    return p.length ? Math.min(...p) : null;
+  };
+
+  const List = ({ title, icon: Icon, rows, kind, empty }) => (
+    <div className="card card-flush overflow-hidden">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <h3 className="flex items-center gap-2 text-[14px] font-semibold text-slate-900"><Icon size={15} className="text-slate-400" /> {title}</h3>
+        <Link to={kind === 'vehicle' ? '/owner/marketplace?kind=vehicle' : '/owner/marketplace'} className="link text-[13px]">View all</Link>
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-4 py-6 text-center text-[13px] text-slate-500">{empty}</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {rows.map((r) => (
+            <li key={r._id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
+              <div className="min-w-0">
+                <p className="truncate font-medium text-slate-900">
+                  {kind === 'vehicle' ? `${r.model} · ${r.registrationNumber}` : r.name}
+                </p>
+                <p className="truncate text-xs text-slate-500">
+                  {kind === 'vehicle'
+                    ? [r.baseCity, `${r.seats} seats`, r.pricing?.perDay != null ? `${rupees(r.pricing.perDay)}/day` : null].filter(Boolean).join(' · ')
+                    : [r.city, `${r.rooms?.length || 0} room types`, minPrice(r.rooms) != null ? `from ${rupees(minPrice(r.rooms))}` : null].filter(Boolean).join(' · ')}
+                  {r.supplier?.businessName ? ` · ${r.supplier.businessName}` : ''}
+                </p>
+              </div>
+              <StatusPill status={r.status} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="mb-6">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-[15px] font-semibold text-slate-900">Supplier Marketplace</h2>
+        <Link to="/owner/suppliers" className="link text-[13px]">Manage suppliers</Link>
+      </div>
+      <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Tile icon={Store} label="Suppliers" value={n(counts.all || 0)}
+          sub={counts.pending ? `${counts.pending} waiting for your approval` : `${counts.approved || 0} approved`} />
+        <Tile icon={Hotel} label="Hotels" value={n(sum?.hotels?.total || 0)}
+          sub={`${sum?.hotels?.active || 0} live · ${sum?.hotels?.draft || 0} draft · ${sum?.hotels?.inactive || 0} hidden`} />
+        <Tile icon={BedDouble} label="Rooms" value={n(sum?.rooms || 0)} sub={`${sum?.roomTypes || 0} room types`} />
+        <Tile icon={Bus} label="Vehicles" value={n(sum?.vehicles?.total || 0)}
+          sub={`${sum?.vehicles?.active || 0} live · ${sum?.vehicles?.draft || 0} draft · ${sum?.vehicles?.inactive || 0} hidden`} />
+      </div>
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <List title="Latest hotels" icon={Hotel} kind="hotel" rows={hotels.data?.listings || []} empty="No hotels added yet." />
+        <List title="Latest vehicles" icon={Bus} kind="vehicle" rows={vehicles.data?.listings || []} empty="No vehicles added yet." />
+      </div>
+    </div>
+  );
+}
+
 export default function OverviewPage() {
   const { data, error, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['owner-overview'],
@@ -460,6 +531,8 @@ export default function OverviewPage() {
               sub={`${n(totals.invoices)} client GST invoices · ${inrShort(totals.gstCollected)} tax`}
             />
           </div>
+
+          <MarketplacePanel />
 
           {/* Toolbar */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

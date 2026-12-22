@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { PageLoading } from '../components/PageLoading.jsx';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BarChart3, Building2, CreditCard, LogOut, ShieldCheck, Store } from 'lucide-react';
+import { BarChart3, Building2, CreditCard, Hotel, LogOut, ShieldCheck, Store } from 'lucide-react';
 import { useAuth } from '../store/AuthContext.jsx';
 
 const linkCls = ({ isActive }) =>
@@ -40,6 +40,9 @@ export default function OwnerLayout() {
             </NavLink>
             <NavLink to="/owner/suppliers" className={linkCls}>
               <Store size={15} /> Suppliers
+            </NavLink>
+            <NavLink to="/owner/marketplace" className={linkCls}>
+              <Hotel size={15} /> Hotels &amp; Transport
             </NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-3">

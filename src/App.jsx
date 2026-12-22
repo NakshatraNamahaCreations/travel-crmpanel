@@ -43,6 +43,7 @@ const CompanyDetailPage = page(() => import('./pages/owner/CompanyDetailPage.jsx
 const PlansPage = page(() => import('./pages/owner/PlansPage.jsx'));
 const SuppliersPage = page(() => import('./pages/owner/SuppliersPage.jsx'));
 const SupplierDetailPage = page(() => import('./pages/owner/SupplierDetailPage.jsx'));
+const MarketplaceListingsPage = page(() => import('./pages/owner/MarketplaceListingsPage.jsx'));
 // Supplier Marketplace area (/supplier/*) — its own login, separate from the CRM and owner panel.
 const SupplierSignupPage = page(() => import('./pages/supplier/SupplierSignupPage.jsx'));
 const SupplierLoginPage = page(() => import('./pages/supplier/SupplierLoginPage.jsx'));
@@ -179,6 +180,7 @@ export default function App() {
         <Route path="/owner/plans" element={<PlansPage />} />
         <Route path="/owner/suppliers" element={<SuppliersPage />} />
         <Route path="/owner/suppliers/:id" element={<SupplierDetailPage />} />
+        <Route path="/owner/marketplace" element={<MarketplaceListingsPage />} />
       </Route>
 
       {/* Supplier Marketplace: hotel owners and transport operators. Own session (SupplierAuthProvider),

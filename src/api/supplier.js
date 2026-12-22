@@ -93,4 +93,6 @@ export const ownerSuppliersApi = {
   reject: (id, reason) => api.post(`/owner/suppliers/${id}/reject`, { reason }).then((r) => r.data.data),
   block: (id, reason) => api.post(`/owner/suppliers/${id}/block`, { reason }).then((r) => r.data.data),
   unblock: (id) => api.post(`/owner/suppliers/${id}/unblock`).then((r) => r.data.data),
+  // Every supplier hotel or vehicle, with platform-wide counts in `summary`.
+  listings: (params) => api.get('/owner/suppliers/listings', { params }).then((r) => ({ ...r.data.data, meta: r.data.meta })),
 };
