@@ -10,6 +10,14 @@ import axios from 'axios';
 export const TENANT_TOKEN_KEY = 'tcrm_token';
 export const OWNER_TOKEN_KEY = 'tcrm_owner_token';
 
+// Supplier Marketplace (/supplier/*) is a third login with its own key and its own axios
+// instance (src/api/supplier.js). The CRM client below sends no token there.
+export const SUPPLIER_TOKEN_KEY = 'tcrm_supplier_token';
+
+/** Is this path part of the supplier area? */
+export const isSupplierArea = (path = window.location.pathname) =>
+  path === '/supplier' || path.startsWith('/supplier/');
+
 /** Is this path part of the owner panel? */
 export const isOwnerArea = (path = window.location.pathname) =>
   path === '/owner' || path.startsWith('/owner/');
@@ -22,7 +30,8 @@ export const loginPathFor = (path = window.location.pathname) =>
  *  single tab picks up that area's session rather than the one the tab booted with. */
 export const tokenKey = (path) => (isOwnerArea(path) ? OWNER_TOKEN_KEY : TENANT_TOKEN_KEY);
 
-export const getToken = () => localStorage.getItem(tokenKey());
+// No CRM/owner session inside the supplier area, so the CRM's AuthContext stays signed out there.
+export const getToken = () => (isSupplierArea() ? null : localStorage.getItem(tokenKey()));
 /** Stored by ROLE, not by the current path: login happens on the login page, which is not yet
  *  inside the area the session belongs to. */
 export const setToken = (token, role) =>

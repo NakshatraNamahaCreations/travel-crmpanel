@@ -26,6 +26,8 @@ if (typeof window !== 'undefined') {
 import { Routes, Route, Navigate } from 'react-router-dom';
 import AppLayout from './layouts/AppLayout.jsx';
 import OwnerLayout from './layouts/OwnerLayout.jsx';
+import SupplierLayout from './layouts/SupplierLayout.jsx';
+import { SupplierAuthProvider, SupplierProtected } from './store/SupplierAuthContext.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import LandingPage from './pages/LandingPage.jsx';
@@ -39,6 +41,17 @@ const OverviewPage = page(() => import('./pages/owner/OverviewPage.jsx'));
 const CompaniesListPage = page(() => import('./pages/owner/CompaniesListPage.jsx'));
 const CompanyDetailPage = page(() => import('./pages/owner/CompanyDetailPage.jsx'));
 const PlansPage = page(() => import('./pages/owner/PlansPage.jsx'));
+const SuppliersPage = page(() => import('./pages/owner/SuppliersPage.jsx'));
+const SupplierDetailPage = page(() => import('./pages/owner/SupplierDetailPage.jsx'));
+// Supplier Marketplace area (/supplier/*) — its own login, separate from the CRM and owner panel.
+const SupplierSignupPage = page(() => import('./pages/supplier/SupplierSignupPage.jsx'));
+const SupplierLoginPage = page(() => import('./pages/supplier/SupplierLoginPage.jsx'));
+const SupplierDashboardPage = page(() => import('./pages/supplier/SupplierDashboardPage.jsx'));
+const SupplierHotelsPage = page(() => import('./pages/supplier/SupplierHotelsPage.jsx'));
+const SupplierHotelFormPage = page(() => import('./pages/supplier/SupplierHotelFormPage.jsx'));
+const SupplierVehiclesPage = page(() => import('./pages/supplier/SupplierVehiclesPage.jsx'));
+const SupplierVehicleFormPage = page(() => import('./pages/supplier/SupplierVehicleFormPage.jsx'));
+const SupplierProfilePage = page(() => import('./pages/supplier/SupplierProfilePage.jsx'));
 const DashboardPage = page(() => import('./pages/DashboardPage.jsx'));
 const TasksPage = page(() => import('./pages/TasksPage.jsx'));
 const WhatsappTemplatesPage = page(() => import('./pages/whatsapp/WhatsappTemplatesPage.jsx'));
@@ -164,6 +177,30 @@ export default function App() {
         <Route path="/owner/companies" element={<CompaniesListPage />} />
         <Route path="/owner/companies/:id" element={<CompanyDetailPage />} />
         <Route path="/owner/plans" element={<PlansPage />} />
+        <Route path="/owner/suppliers" element={<SuppliersPage />} />
+        <Route path="/owner/suppliers/:id" element={<SupplierDetailPage />} />
+      </Route>
+
+      {/* Supplier Marketplace: hotel owners and transport operators. Own session (SupplierAuthProvider),
+          own chrome, never the CRM sidebar. Sign-up is public; the owner approves from /owner/suppliers. */}
+      <Route element={<SupplierAuthProvider />}>
+        <Route path="/supplier/signup" element={<SupplierSignupPage />} />
+        <Route path="/supplier/login" element={<SupplierLoginPage />} />
+        <Route element={<SupplierProtected><SupplierLayout /></SupplierProtected>}>
+          <Route path="/supplier" element={<Navigate to="/supplier/dashboard" replace />} />
+          <Route path="/supplier/dashboard" element={<SupplierDashboardPage />} />
+          <Route path="/supplier/profile" element={<SupplierProfilePage />} />
+          <Route element={<SupplierProtected type="hotel" />}>
+            <Route path="/supplier/hotels" element={<SupplierHotelsPage />} />
+            <Route path="/supplier/hotels/new" element={<SupplierHotelFormPage />} />
+            <Route path="/supplier/hotels/:id" element={<SupplierHotelFormPage />} />
+          </Route>
+          <Route element={<SupplierProtected type="transport" />}>
+            <Route path="/supplier/vehicles" element={<SupplierVehiclesPage />} />
+            <Route path="/supplier/vehicles/new" element={<SupplierVehicleFormPage />} />
+            <Route path="/supplier/vehicles/:id" element={<SupplierVehicleFormPage />} />
+          </Route>
+        </Route>
       </Route>
 
       {/* Standalone print document (no app chrome) */}
