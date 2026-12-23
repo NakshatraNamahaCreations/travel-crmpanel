@@ -19,6 +19,7 @@ const EMPTY = {
   name: '', starRating: 3, address: '', city: '', state: '', pincode: '',
   location: { lat: '', lng: '', mapUrl: '' },
   description: '', photos: [], amenities: [], checkInTime: '12:00', checkOutTime: '11:00',
+  childEbAge: { from: 6, to: 12 }, paymentPreference: '',
   cancellation: { freeUntilDays: 7, tiers: [{ withinDays: 7, chargePercent: 50 }, { withinDays: 2, chargePercent: 100 }], notes: '' },
   terms: '',
 };
@@ -27,6 +28,8 @@ const toForm = (h) => ({
   ...EMPTY,
   ...h,
   location: { lat: h.location?.lat ?? '', lng: h.location?.lng ?? '', mapUrl: h.location?.mapUrl || '' },
+  childEbAge: { from: h.childEbAge?.from ?? 6, to: h.childEbAge?.to ?? 12 },
+  paymentPreference: h.paymentPreference || '',
   cancellation: { freeUntilDays: h.cancellation?.freeUntilDays ?? '', tiers: h.cancellation?.tiers || [], notes: h.cancellation?.notes || '' },
 });
 
@@ -40,10 +43,12 @@ function DetailsForm({ initial, onSaved, isNew }) {
     e.preventDefault();
     if (!f.name.trim()) return toast.error('Enter the hotel name');
     if (!f.city.trim()) return toast.error('Enter the city');
+    if (f.childEbAge.from !== '' && f.childEbAge.to !== '' && Number(f.childEbAge.from) > Number(f.childEbAge.to)) return toast.error('Child extra-bed age: "from" must be less than "to"');
     const payload = {
       name: f.name, starRating: f.starRating, address: f.address, city: f.city, state: f.state, pincode: f.pincode,
       location: f.location, description: f.description, photos: f.photos, amenities: f.amenities,
       checkInTime: f.checkInTime, checkOutTime: f.checkOutTime, cancellation: cleanCancellation(f.cancellation), terms: f.terms,
+      childEbAge: f.childEbAge, paymentPreference: f.paymentPreference,
     };
     try {
       setBusy(true);
@@ -77,6 +82,27 @@ function DetailsForm({ initial, onSaved, isNew }) {
           <Field label="Longitude" optional><input className="input" value={f.location.lng} onChange={setLoc('lng')} placeholder="74.1240" /></Field>
           <Field label="Check-in time"><input type="time" className="input" value={f.checkInTime} onChange={set('checkInTime')} /></Field>
           <Field label="Check-out time"><input type="time" className="input" value={f.checkOutTime} onChange={set('checkOutTime')} /></Field>
+          <Field label="Child extra-bed age" hint="Children in this age band take an extra bed">
+            <div className="flex items-center gap-2">
+              <input type="number" min={0} max={17} className="input" aria-label="Child age from" value={f.childEbAge.from}
+                onChange={(e) => setF((p) => ({ ...p, childEbAge: { ...p.childEbAge, from: e.target.value } }))} />
+              <span className="text-slate-400">to</span>
+              <input type="number" min={0} max={17} className="input" aria-label="Child age to" value={f.childEbAge.to}
+                onChange={(e) => setF((p) => ({ ...p, childEbAge: { ...p.childEbAge, to: e.target.value } }))} />
+              <span className="text-[13px] text-slate-500">years</span>
+            </div>
+          </Field>
+          <Field label="Payment preference" optional className="sm:col-span-2 lg:col-span-3">
+            <input className="input" list="payment-preferences" value={f.paymentPreference} onChange={set('paymentPreference')}
+              placeholder="e.g. 50% advance, 50% on arrival" maxLength={200} />
+            <datalist id="payment-preferences">
+              <option value="100% advance" />
+              <option value="50% advance, 50% on arrival" />
+              <option value="25% on booking, 75% before check-in" />
+              <option value="Full payment 7 days before check-in" />
+              <option value="Pay at hotel" />
+            </datalist>
+          </Field>
           <Field label="About the hotel" optional className="sm:col-span-2 lg:col-span-3"><textarea className="input min-h-[90px]" value={f.description} onChange={set('description')} /></Field>
         </div>
         <Field label="Amenities" optional>

@@ -96,3 +96,9 @@ export const ownerSuppliersApi = {
   // Every supplier hotel or vehicle, with platform-wide counts in `summary`.
   listings: (params) => api.get('/owner/suppliers/listings', { params }).then((r) => ({ ...r.data.data, meta: r.data.meta })),
 };
+
+// Company CRM side: read-only Supplier Marketplace (live listings from approved suppliers).
+export const marketplaceApi = {
+  hotels: (params) => api.get('/marketplace/hotels', { params }).then((r) => ({ ...r.data.data, meta: r.data.meta })),
+  vehicles: (params) => api.get('/marketplace/vehicles', { params }).then((r) => ({ ...r.data.data, meta: r.data.meta })),
+};

@@ -55,6 +55,8 @@ export const GROUPS = [
       { label: 'Hotel Prices', to: '/services/hotel-prices', perms: ['hotels.create', 'hotels.edit', 'hotels.delete'] },
       { label: 'Transport', to: '/services/transport', perms: ['transport.create', 'transport.edit', 'transport.delete'] },
       { label: 'Transport Prices', to: '/services/transport-prices', perms: ['transport.create', 'transport.edit', 'transport.delete'] },
+      // Supplier Marketplace: live hotels and cabs from approved suppliers, the same for every company.
+      { label: 'Marketplace (Hotels & Cabs)', to: '/services/marketplace', perms: ['hotels.create', 'hotels.edit', 'hotels.delete', 'transport.create', 'transport.edit', 'transport.delete'] },
       { label: 'Travel Activities', to: '/services/activities', perms: ['activities.create', 'activities.edit', 'activities.delete'] },
       { label: 'Travel Activity Prices', to: '/services/activity-prices', perms: ['activities.create', 'activities.edit', 'activities.delete'] },
     ],

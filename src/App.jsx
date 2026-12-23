@@ -111,6 +111,7 @@ const StatesPage = page(() => import('./pages/services/StatesPage.jsx'));
 const GeneralHotelNotesPage = page(() => import('./pages/services/GeneralHotelNotesPage.jsx'));
 const MergeHotelsPage = page(() => import('./pages/services/MergeHotelsPage.jsx'));
 const TransportListPage = page(() => import('./pages/services/TransportListPage.jsx'));
+const MarketplacePage = page(() => import('./pages/services/MarketplacePage.jsx'));
 const TransportDetailPage = page(() => import('./pages/services/TransportDetailPage.jsx'));
 const TransportFormPage = page(() => import('./pages/services/TransportFormPage.jsx'));
 const TransportPricesPage = page(() => import('./pages/services/TransportPricesPage.jsx'));
@@ -283,6 +284,7 @@ export default function App() {
         <Route path="/services/hotel-prices" element={<HotelPricesPage />} />
         <Route path="/services/hotel-prices/upload" element={<UploadHotelPricesPage />} />
         <Route path="/services/hotel-prices/calculator" element={<CalculatePricePage />} />
+        <Route path="/services/marketplace" element={<MarketplacePage />} />
         <Route path="/services/transport" element={<TransportListPage />} />
         <Route path="/services/transport/new" element={<TransportFormPage />} />
         <Route path="/services/transport/cab-types" element={<HotelOptionsPage config={CAB_TYPES_CONFIG} />} />
