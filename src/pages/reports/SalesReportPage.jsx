@@ -40,9 +40,9 @@ const MULTI_VALUED = new Set(['destinations', 'tags']);
 const STATUS_OPTIONS = [
   { value: 'won', label: 'Won (converted / on trip / past)' },
   { value: 'new_query', label: 'New Query' },
+  { value: 'in_conversation', label: 'In Conversation' },
   { value: 'in_progress', label: 'In Progress' },
   { value: 'converted', label: 'Converted' },
-  { value: 'in_conversation', label: 'In Conversation' },
   { value: 'on_trip', label: 'On Trip' },
   { value: 'past', label: 'Past Trips' },
   { value: 'canceled', label: 'Canceled' },

@@ -25,9 +25,9 @@ const TONES = {
 // Pipeline stages in the order a trip moves through them, with the bar colour for each.
 const STAGES = [
   { value: 'new_query', label: 'New Query', bar: 'bg-brand-500' },
+  { value: 'in_conversation', label: 'In Conversation', bar: 'bg-cyan-400' },
   { value: 'in_progress', label: 'In Progress', bar: 'bg-amber-400' },
   { value: 'converted', label: 'Converted', bar: 'bg-emerald-500' },
-  { value: 'in_conversation', label: 'In Conversation', bar: 'bg-cyan-400' },
   { value: 'on_trip', label: 'On Trip', bar: 'bg-violet-500' },
   { value: 'past', label: 'Past Trips', bar: 'bg-slate-400' },
   { value: 'canceled', label: 'Canceled', bar: 'bg-rose-400' },
