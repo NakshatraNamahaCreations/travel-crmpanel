@@ -93,7 +93,7 @@ const Chip = ({ className, children }) => (
 /* ── Leads tab ───────────────────────────────────────────────────────────── */
 
 const STATUS_LABEL = {
-  new_query: 'New', in_progress: 'In progress', converted: 'Converted', on_trip: 'On trip', past: 'Past', canceled: 'Cancelled', dropped: 'Dropped',
+  new_query: 'New', in_progress: 'In progress', converted: 'Converted', in_conversation: 'In conversation', on_trip: 'On trip', past: 'Past', canceled: 'Cancelled', dropped: 'Dropped',
 };
 const PLATFORM_STYLE = {
   Instagram: 'bg-pink-50 text-pink-700 border-pink-200',

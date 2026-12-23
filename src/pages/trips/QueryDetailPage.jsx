@@ -8,7 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format, formatDistanceToNow, addDays } from 'date-fns';
 import toast from 'react-hot-toast';
 import {
-  ArrowLeft, MapPin, Calendar, Users, Phone, Mail, Tag as TagIcon, MessageSquare,
+  ArrowLeft, MessagesSquare, MapPin, Calendar, Users, Phone, Mail, Tag as TagIcon, MessageSquare,
   User as UserIcon, MoreVertical, Pencil, Ban, Plus, FileText, CheckCircle2, Clock, Circle, Trash2, ListChecks, Share2,
   Bed, Bus, CreditCard, History, ChevronRight, ChevronDown, Sparkles, CalendarDays, ScrollText,
 } from 'lucide-react';
@@ -39,7 +39,7 @@ const DEAD_REASONS = [
   { value: 'not_interested', label: 'Not Interested' },
 ];
 // Drop is allowed before conversion; Cancel only after.
-const BEFORE_CONVERT = ['new_query', 'in_progress'];
+const BEFORE_CONVERT = ['new_query', 'in_progress', 'in_conversation'];
 const AFTER_CONVERT = ['converted', 'on_trip'];
 
 function Field({ icon: Icon, label, children }) {
@@ -216,6 +216,55 @@ function DeadLeadModal({ mode, onClose, onConfirm, pending }) {
   );
 }
 
+// Move a lead into In Conversation (talked to, now not replying; the team keeps trying before
+// calling it a Dead Lead) or back to the working list. A comment is required both ways.
+function ConversationModal({ mode, onClose, onConfirm, pending }) {
+  const [comment, setComment] = useState('');
+  const [backTo, setBackTo] = useState('in_progress');
+  const toConv = mode === 'to_conv';
+  useEffect(() => { setComment(''); setBackTo('in_progress'); }, [mode]);
+  const submit = () => {
+    if (comment.trim().length < 3) return toast.error('A comment is required');
+    onConfirm({ status: toConv ? 'in_conversation' : backTo, comment: comment.trim() });
+  };
+  return (
+    <Modal open={!!mode} onClose={onClose} title={toConv ? 'Move to In Conversation' : 'Move back from In Conversation'} width="max-w-lg">
+      <div className="space-y-4">
+        <p className="text-sm text-slate-600">
+          {toConv
+            ? 'Use this when you talked to the guest but they stopped replying. The lead goes to the In Conversation tab so the team keeps following up before marking it a Dead Lead. Your comment is saved in the lead’s notes.'
+            : 'The guest is replying again. The lead goes back to the working list. Your comment is saved in the lead’s notes.'}
+        </p>
+        {!toConv && (
+          <div>
+            <label className="label">Move to</label>
+            <select className="input" value={backTo} onChange={(e) => setBackTo(e.target.value)}>
+              <option value="in_progress">In Progress</option>
+              <option value="new_query">New Query</option>
+            </select>
+          </div>
+        )}
+        <div>
+          <label className="label">Comment <span className="text-red-500">*</span></label>
+          <textarea
+            rows={3}
+            className="input"
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder={toConv ? 'e.g. Sent the quote on 20 Dec, no reply to 2 calls and WhatsApp' : 'e.g. Guest replied, wants changes to the hotel'}
+          />
+        </div>
+        <div className="flex justify-end gap-2">
+          <button onClick={onClose} className="btn-secondary">Back</button>
+          <button onClick={submit} disabled={pending} className="btn-primary">
+            {pending ? 'Saving…' : toConv ? 'Move to In Conversation' : 'Move back'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function AddCommentModal({ open, onClose, onSave, pending }) {
   const [body, setBody] = useState('');
   const [actionable, setActionable] = useState(true);
@@ -260,10 +309,11 @@ const STATUS_BADGE = {
   new_query: 'bg-blue-50 text-blue-700', in_progress: 'bg-amber-50 text-amber-700',
   converted: 'bg-green-50 text-green-700', on_trip: 'bg-purple-50 text-purple-700',
   past: 'bg-gray-100 text-gray-600', canceled: 'bg-red-50 text-red-700', dropped: 'bg-red-50 text-red-700',
+  in_conversation: 'bg-cyan-50 text-cyan-700',
   dead: 'bg-zinc-100 text-zinc-600',
 };
 const ALL_LABEL = {
-  new_query: 'New Query', in_progress: 'In Progress', converted: 'Converted',
+  new_query: 'New Query', in_progress: 'In Progress', converted: 'Converted', in_conversation: 'In Conversation',
   on_trip: 'On Trip', past: 'Past Trips', ...TERMINAL_LABEL,
 };
 
@@ -278,6 +328,7 @@ export default function QueryDetailPage() {
   const [tab, setTab] = useState('basic');
   const [lostMode, setLostMode] = useState(null);
   const [deadMode, setDeadMode] = useState(null); // 'to_dead' | 'from_dead' | null
+  const [convMode, setConvMode] = useState(null); // 'to_conv' | 'from_conv' | null
   const [commentOpen, setCommentOpen] = useState(false);
   const [waOpen, setWaOpen] = useState(false);
   const [shareQuoteId, setShareQuoteId] = useState(null);
@@ -309,6 +360,14 @@ const lostMut = useMutation({
     onSuccess: (_, payload) => {
       toast.success(payload.status === 'dead' ? 'Moved to Dead Leads' : 'Lead moved back');
       setDeadMode(null); refresh(); refreshComments();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const convMut = useMutation({
+    mutationFn: (payload) => queriesApi.moveDead(id, payload),
+    onSuccess: (_, payload) => {
+      toast.success(payload.status === 'in_conversation' ? 'Moved to In Conversation' : 'Lead moved back');
+      setConvMode(null); refresh(); refreshComments();
     },
     onError: (e) => toast.error(e.message),
   });
@@ -365,7 +424,7 @@ const lostMut = useMutation({
               <span className="flex items-center gap-1"><Phone size={12} /> {q.guest?.phones?.[0] ? `+${q.guest.phones[0].countryCode} ${q.guest.phones[0].number}` : '—'}</span>
             </div>
             {/* Lead quality, marked after the first call. Only on open enquiries. */}
-            {['new_query', 'in_progress'].includes(q.status) && (
+            {['new_query', 'in_progress', 'in_conversation'].includes(q.status) && (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
                 <span>Lead quality:</span>
                 <LeadQualityToggle queryId={id} value={q.leadQuality} invalidate={[['query', id]]} />
@@ -382,6 +441,23 @@ const lostMut = useMutation({
               <p className="text-sm font-medium text-gray-700">{q.owner?.name || 'Not set'}</p>
             </div>
             <div className="flex items-center gap-2">
+              {['new_query', 'in_progress'].includes(q.status) && (
+                <button
+                  onClick={() => setConvMode('to_conv')}
+                  title="Talked to the guest but they are not replying now"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-sm font-medium text-cyan-700 hover:bg-cyan-100"
+                >
+                  <MessagesSquare size={14} /> In Conversation
+                </button>
+              )}
+              {q.status === 'in_conversation' && (
+                <button
+                  onClick={() => setConvMode('from_conv')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-100"
+                >
+                  <ArrowLeft size={14} /> Move back
+                </button>
+              )}
               {BEFORE_CONVERT.includes(q.status) && (
                 <button
                   onClick={() => setDeadMode('to_dead')}
@@ -441,6 +517,7 @@ const lostMut = useMutation({
       </div>
 
       <DeadLeadModal mode={deadMode} onClose={() => setDeadMode(null)} onConfirm={(d) => deadMut.mutate(d)} pending={deadMut.isPending} />
+      <ConversationModal mode={convMode} onClose={() => setConvMode(null)} onConfirm={(d) => convMut.mutate(d)} pending={convMut.isPending} />
       <LostModal mode={lostMode} onClose={() => setLostMode(null)} onConfirm={(d) => lostMut.mutate(d)} pending={lostMut.isPending} />
       <AddCommentModal open={commentOpen} onClose={() => setCommentOpen(false)} onSave={(d) => addCommentMut.mutate(d)} pending={addCommentMut.isPending} />
       <SharePackageModal quoteId={shareQuoteId} open={!!shareQuoteId} onClose={() => setShareQuoteId(null)} />

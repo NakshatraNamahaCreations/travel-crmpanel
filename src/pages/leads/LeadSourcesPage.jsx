@@ -46,6 +46,7 @@ const STATUS_PILL = {
   new_query: 'bg-sky-50 text-sky-700',
   in_progress: 'bg-amber-50 text-amber-700',
   converted: 'bg-emerald-50 text-emerald-700',
+  in_conversation: 'bg-cyan-50 text-cyan-700',
   on_trip: 'bg-emerald-50 text-emerald-700',
   past: 'bg-slate-100 text-slate-600',
   dropped: 'bg-red-50 text-red-600',

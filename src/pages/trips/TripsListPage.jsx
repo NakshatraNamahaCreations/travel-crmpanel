@@ -43,6 +43,7 @@ const TABS = [
   { value: 'new_query', label: 'New Query' },
   { value: 'in_progress', label: 'In Progress' },
   { value: 'converted', label: 'Converted' },
+  { value: 'in_conversation', label: 'In Conversation' },
   { value: 'on_trip', label: 'On Trip' },
   { value: 'past', label: 'Past Trips' },
   { value: 'canceled', label: 'Canceled' },
@@ -64,6 +65,7 @@ const STATUS_BADGE = {
   new_query: 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200',
   in_progress: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200',
   converted: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200',
+  in_conversation: 'bg-cyan-50 text-cyan-700 ring-1 ring-inset ring-cyan-200',
   on_trip: 'bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200',
   past: 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200',
   canceled: 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200',
@@ -173,7 +175,7 @@ export default function TripsListPage() {
             ...(menuPos.up ? { bottom: window.innerHeight - menuPos.y + 32 } : { top: menuPos.y + 4 }),
           }}
         >
-          {q.status === 'in_progress' ? (
+          {['in_progress', 'in_conversation'].includes(q.status) ? (
             <button
               onClick={() => { setMenuFor(null); setFollowFor(q); }}
               className="flex w-full items-center gap-2 px-3 py-2 text-[12.5px] text-slate-700 hover:bg-slate-50"

@@ -42,6 +42,7 @@ const STATUS_OPTIONS = [
   { value: 'new_query', label: 'New Query' },
   { value: 'in_progress', label: 'In Progress' },
   { value: 'converted', label: 'Converted' },
+  { value: 'in_conversation', label: 'In Conversation' },
   { value: 'on_trip', label: 'On Trip' },
   { value: 'past', label: 'Past Trips' },
   { value: 'canceled', label: 'Canceled' },
@@ -60,7 +61,7 @@ const FILTER_LABELS = { owner: 'Sales Person', salesTeam: 'Sales Team', source: 
 
 const STATUS_BADGE = {
   new_query: 'bg-blue-50 text-blue-700', in_progress: 'bg-amber-50 text-amber-700',
-  converted: 'bg-green-50 text-green-700', on_trip: 'bg-purple-50 text-purple-700',
+  converted: 'bg-green-50 text-green-700', in_conversation: 'bg-cyan-50 text-cyan-700', on_trip: 'bg-purple-50 text-purple-700',
   past: 'bg-gray-100 text-gray-600', canceled: 'bg-red-50 text-red-700', dropped: 'bg-red-50 text-red-700',
 };
 
