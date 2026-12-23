@@ -14,8 +14,9 @@ export const queriesApi = {
   get: (id) => api.get(`/queries/${id}`).then((r) => r.data.data),
   create: (payload) => api.post('/queries', payload).then((r) => r.data.data),
   update: (id, payload) => api.put(`/queries/${id}`, payload).then((r) => r.data.data),
-  setStatus: (id, status, lostReason, reminderOn) =>
-    api.patch(`/queries/${id}/status`, { status, lostReason, reminderOn }).then((r) => r.data.data),
+  // Every stage move needs a comment (and the lead quality marked) — the server refuses otherwise.
+  setStatus: (id, status, lostReason, reminderOn, comment) =>
+    api.patch(`/queries/${id}/status`, { status, lostReason, reminderOn, comment }).then((r) => r.data.data),
   // Into Dead Leads (with a reason) or back out of it; the comment is required either way.
   moveDead: (id, { status, deadReason, comment }) =>
     api.patch(`/queries/${id}/status`, { status, deadReason, comment }).then((r) => r.data.data),

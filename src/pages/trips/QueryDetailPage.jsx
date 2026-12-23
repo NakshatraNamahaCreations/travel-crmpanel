@@ -132,10 +132,10 @@ function LostModal({ mode, onClose, onConfirm, pending }) {
           <div><label className="label">Reason for {noun}</label><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={isCancel ? 'e.g. Booking cancelled' : 'e.g. Plan dropped'} /></div>
           <div><label className="label">Contact Reminder On (optional)</label><input type="date" className="input" value={reminderOn} onChange={(e) => setReminderOn(e.target.value)} /></div>
         </div>
-        <div><label className="label">Any Comments (optional)</label><textarea rows={2} className="input" value={comments} onChange={(e) => setComments(e.target.value)} placeholder={`More information regarding the ${noun.toLowerCase()}`} /></div>
+        <div><label className="label">Comment <span className="text-red-500">*</span></label><textarea rows={2} className="input" value={comments} onChange={(e) => setComments(e.target.value)} placeholder={`What happened — saved in the lead’s notes (${noun.toLowerCase()})`} /></div>
         <div className="flex justify-end gap-2 pt-1">
           <button onClick={onClose} className="btn-secondary">Back</button>
-          <button onClick={() => onConfirm({ reason, reminderOn, comments })} disabled={pending} className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50">
+          <button onClick={() => (comments.trim().length < 3 ? toast.error('A comment is required') : onConfirm({ reason, reminderOn, comments }))} disabled={pending} className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50">
             {pending ? 'Saving…' : isCancel ? 'Mark as Canceled' : 'Mark as Dropped'}
           </button>
         </div>
@@ -349,8 +349,8 @@ export default function QueryDetailPage() {
 
 const lostMut = useMutation({
     mutationFn: async ({ reason, reminderOn, comments: c }) => {
-      await queriesApi.setStatus(id, lostMode, reason, reminderOn || undefined);
-      if (c?.trim()) await commentsApi.create({ query: id, body: `${lostMode === 'canceled' ? 'Cancelled' : 'Dropped'}: ${c}` });
+      // The server saves the comment in the lead's notes with the move.
+      await queriesApi.setStatus(id, lostMode, reason, reminderOn || undefined, c.trim());
     },
     onSuccess: () => { toast.success(lostMode === 'canceled' ? 'Trip cancelled' : 'Query dropped'); setLostMode(null); refresh(); refreshComments(); },
     onError: (e) => toast.error(e.message),
@@ -385,6 +385,13 @@ const lostMut = useMutation({
 
   if (isLoading) return <div className="py-20 text-center text-gray-400">Loading…</div>;
   if (!q) return <div className="py-20 text-center text-gray-500">Query not found.</div>;
+
+  // An open lead moves to another stage only after its lead quality is marked.
+  const needsQuality = ['new_query', 'in_progress', 'in_conversation'].includes(q.status) && !q.leadQuality?.status;
+  const gate = (fn) => () => {
+    if (needsQuality) return toast.error('Mark the lead quality first: Qualified, Not Qualified or Not Answered');
+    fn();
+  };
 
   const guestName = [q.guest?.salutation, q.guest?.name].filter(Boolean).join(' ') || 'Unnamed guest';
   const dests = (q.destinations || []).map((d) => d.name).join(', ');
@@ -426,8 +433,9 @@ const lostMut = useMutation({
             {/* Lead quality, marked after the first call. Only on open enquiries. */}
             {['new_query', 'in_progress', 'in_conversation'].includes(q.status) && (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                <span>Lead quality:</span>
+                <span>Lead quality{needsQuality && <span className="text-red-500"> *</span>}:</span>
                 <LeadQualityToggle queryId={id} value={q.leadQuality} invalidate={[['query', id]]} />
+                {needsQuality && <span className="font-medium text-red-600">Required before moving this lead</span>}
               </div>
             )}
           </div>
@@ -443,7 +451,7 @@ const lostMut = useMutation({
             <div className="flex items-center gap-2">
               {['new_query', 'in_progress'].includes(q.status) && (
                 <button
-                  onClick={() => setConvMode('to_conv')}
+                  onClick={gate(() => setConvMode('to_conv'))}
                   title="Talked to the guest but they are not replying now"
                   className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-sm font-medium text-cyan-700 hover:bg-cyan-100"
                 >
@@ -452,7 +460,7 @@ const lostMut = useMutation({
               )}
               {q.status === 'in_conversation' && (
                 <button
-                  onClick={() => setConvMode('from_conv')}
+                  onClick={gate(() => setConvMode('from_conv'))}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-100"
                 >
                   <ArrowLeft size={14} /> Move back
@@ -460,7 +468,7 @@ const lostMut = useMutation({
               )}
               {BEFORE_CONVERT.includes(q.status) && (
                 <button
-                  onClick={() => setDeadMode('to_dead')}
+                  onClick={gate(() => setDeadMode('to_dead'))}
                   title="Guest not answering or not interested"
                   className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
                 >
@@ -482,7 +490,7 @@ const lostMut = useMutation({
               >
                 <MessageSquare size={14} /> WhatsApp
               </button>
-              <KebabMenu status={q.status} onEdit={() => navigate(`/trips/${id}/edit`)} onDrop={() => setLostMode('dropped')} onCancel={() => setLostMode('canceled')} />
+              <KebabMenu status={q.status} onEdit={() => navigate(`/trips/${id}/edit`)} onDrop={gate(() => setLostMode('dropped'))} onCancel={() => setLostMode('canceled')} />
             </div>
           </div>
         </div>

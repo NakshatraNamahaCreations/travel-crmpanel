@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Pencil, CalendarCheck, CalendarDays, FileText, Share2 } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { quotesApi } from '../../api/quotes.js';
-import { bookingsApi } from '../../api/bookings.js';
 import { money } from '../../lib/pricing.js';
 import { cn } from '../../lib/cn.js';
 import { tripNo } from '../../lib/format.js';
@@ -35,11 +34,6 @@ export default function QuoteViewPage() {
 
   const { data: q, isLoading } = useQuery({ queryKey: ['quote', id], queryFn: () => quotesApi.get(id) });
 
-  const bookingMut = useMutation({
-    mutationFn: () => bookingsApi.fromQuote(id),
-    onSuccess: (booking) => { toast.success(`Booking #${booking.bookingNumber} created`); navigate(`/bookings/${booking._id}`); },
-    onError: (e) => toast.error(e.message),
-  });
 
   if (isLoading) return <div className="py-20 text-center text-gray-400">Loading…</div>;
   if (!q) return <div className="py-20 text-center text-gray-500">Quote not found.</div>;
@@ -61,7 +55,8 @@ export default function QuoteViewPage() {
           <Link to={`/quotes/${id}/itinerary`} className="btn-secondary text-sm"><CalendarDays size={14} /> Itinerary</Link>
           <button onClick={() => setShareOpen(true)} className="btn-secondary text-sm"><Share2 size={14} /> Share</button>
           <Link to={`/quotes/${id}/quotation`} className="btn-primary text-sm"><FileText size={14} /> Quotation PDF</Link>
-          <button onClick={() => bookingMut.mutate()} className="btn-primary text-sm" disabled={bookingMut.isPending}><CalendarCheck size={14} /> {bookingMut.isPending ? 'Converting…' : 'Convert to Booking'}</button>
+          {/* Converting goes through the conversion page: instalments, verification and the required comment. */}
+          <button onClick={() => navigate(`/trips/${q.query?._id || q.query}/convert/${id}`)} className="btn-primary text-sm"><CalendarCheck size={14} /> Convert to Booking</button>
         </div>
       </div>
 

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, SlidersHorizontal, Plus, RefreshCw, Info, Phone, X, MoreVertical, Tag as TagIcon, Ban, MessageSquarePlus, MessageSquare, UserRound, Mail, CalendarDays, ArrowUpDown, Download, Upload, FileSpreadsheet, FileText } from 'lucide-react';
+import { Search, SlidersHorizontal, Plus, RefreshCw, Info, Phone, X, MoreVertical, Tag as TagIcon, Ban, MessageSquarePlus, MessageSquare, UserRound, Mail, CalendarDays, ArrowUpDown, Download, Upload, FileSpreadsheet, FileText, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import toast from 'react-hot-toast';
 import { queriesApi } from '../../api/queries.js';
@@ -89,6 +89,15 @@ export default function TripsListPage() {
   const [followFor, setFollowFor] = useState(null); // query object getting a follow-up
   const [sort, setSort] = useState('-createdAt');
   const [sortOpen, setSortOpen] = useState(false);
+  // Desktop: the status tab column folds away so the trips table gets the full width.
+  // Remembered on this computer.
+  const [tabsFolded, setTabsFolded] = useState(() => {
+    try { return localStorage.getItem('tcrm_trip_tabs_folded') === '1'; } catch { return false; }
+  });
+  const foldTabs = (v) => {
+    setTabsFolded(v);
+    try { localStorage.setItem('tcrm_trip_tabs_folded', v ? '1' : '0'); } catch { /* storage blocked */ }
+  };
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -145,13 +154,17 @@ export default function TripsListPage() {
   };
 
   const cancelMut = useMutation({
-    mutationFn: (id) => queriesApi.setStatus(id, 'canceled'),
+    mutationFn: ({ id, comment }) => queriesApi.setStatus(id, 'canceled', undefined, undefined, comment),
     onSuccess: () => { toast.success('Query canceled'); refresh(); },
     onError: (e) => toast.error(e.message || 'Could not cancel'),
   });
   const cancelQuery = (q) => {
     setMenuFor(null);
-    if (window.confirm(`Cancel query ${tripNo(q.queryNumber)}?`)) cancelMut.mutate(q._id);
+    // A comment is required for every stage move; it is saved in the lead's notes.
+    const comment = window.prompt(`Cancel query ${tripNo(q.queryNumber)}? Write why (required):`);
+    if (comment === null) return;
+    if (comment.trim().length < 3) return toast.error('A comment is required to cancel');
+    cancelMut.mutate({ id: q._id, comment: comment.trim() });
   };
 
   // Kebab actions menu — shared by the desktop table rows and the mobile cards.
@@ -210,8 +223,22 @@ export default function TripsListPage() {
   return (
     <div className="flex flex-col lg:min-h-[calc(100vh-4rem)] lg:flex-row">
       {/* Sidebar tabs */}
-      <aside className="w-full shrink-0 border-b border-slate-200/80 bg-white py-3 lg:w-56 lg:border-b-0 lg:border-r lg:py-5">
-        <h2 className="hidden px-5 pb-3 text-[19px] font-bold tracking-tight text-slate-900 lg:block">Trips</h2>
+      <aside className={cn('w-full shrink-0 border-b border-slate-200/80 bg-white py-3 transition-[width] duration-200 lg:border-b-0 lg:border-r lg:py-5', tabsFolded ? 'lg:w-14' : 'lg:w-56')}>
+        {tabsFolded ? (
+          <div className="hidden flex-col items-center gap-3 lg:flex">
+            <button onClick={() => foldTabs(false)} title="Show the Trips tabs" aria-label="Show the Trips tabs" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700">
+              <ChevronsRight size={17} />
+            </button>
+            <span className="select-none text-[12px] font-semibold uppercase tracking-wider text-slate-400 [writing-mode:vertical-rl]">{TABS.find((t) => t.value === status)?.label || 'Trips'}</span>
+          </div>
+        ) : (
+          <div className="hidden items-center justify-between px-5 pb-3 lg:flex">
+            <h2 className="text-[19px] font-bold tracking-tight text-slate-900">Trips</h2>
+            <button onClick={() => foldTabs(true)} title="Hide the tabs for a wider list" aria-label="Hide the Trips tabs" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+              <ChevronsLeft size={17} />
+            </button>
+          </div>
+        )}
 
         {/* Mobile header — title, search, actions above the tab strip (Sembark order) */}
         <div className="space-y-3 px-3 pb-3 lg:hidden">
@@ -242,7 +269,7 @@ export default function TripsListPage() {
           </div>
         </div>
 
-        <nav className="flex no-scrollbar overflow-x-auto lg:block lg:space-y-0.5 lg:px-3">
+        <nav className={cn('flex no-scrollbar overflow-x-auto lg:space-y-0.5 lg:px-3', tabsFolded ? 'lg:hidden' : 'lg:block')}>
           {TABS.map((tab) => {
             const active = status === tab.value;
             const count = tab.value === 'all' ? statsQ.data?.all : counts[tab.value];
@@ -272,6 +299,19 @@ export default function TripsListPage() {
       {/* Main */}
       <section className="min-w-0 flex-1">
         <div className="hidden items-center justify-end gap-3 border-b border-slate-200/80 bg-white px-4 py-3 sm:px-6 lg:flex">
+          {tabsFolded && (
+            <select
+              value={status}
+              onChange={(e) => setParams({ status: e.target.value })}
+              aria-label="Trips tab"
+              className="input h-[42px] w-52 shrink-0 py-1 text-sm font-semibold text-slate-800"
+            >
+              {TABS.map((t) => {
+                const n = t.value === 'all' ? statsQ.data?.all : counts[t.value];
+                return <option key={t.value} value={t.value}>{t.label}{n ? ` (${n})` : ''}</option>;
+              })}
+            </select>
+          )}
           <div className="flex flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 transition focus-within:border-brand-400 focus-within:bg-white focus-within:ring-4 focus-within:ring-brand-100">
             <Search size={16} className="text-gray-400" />
             <input

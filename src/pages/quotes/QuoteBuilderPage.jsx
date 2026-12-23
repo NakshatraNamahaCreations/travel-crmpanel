@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import LeadQualityToggle from '../../components/leads/LeadQualityToggle.jsx';
 import { ArrowLeft, Plus, X, AlertTriangle, Check, Wallet, Pencil, ClipboardList, ClipboardCheck, Info, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -123,6 +124,7 @@ export default function QuoteBuilderPage({ mode }) {
 
   const save = async () => {
     if (!form.title.trim()) return toast.error('Give the quote a title');
+    if (qualityMissing) return toast.error('Mark the lead quality first (top of this page), then save the quote');
     setSaving(true);
     try {
       const payload = buildPayload();
@@ -154,6 +156,9 @@ export default function QuoteBuilderPage({ mode }) {
   const trip = isEdit ? existing?.query : query;
   const tripGuest = [trip?.guest?.salutation, trip?.guest?.name].filter(Boolean).join(' ') || 'Guest';
   const tripDest = (trip?.destinations || []).map((d) => d.name).join(', ') || '—';
+  // A first quote moves a New Query / In Conversation lead to In Progress, which needs the
+  // lead quality marked (the server refuses otherwise) — asked here before any work is lost.
+  const qualityMissing = !isEdit && ['new_query', 'in_conversation'].includes(query?.status) && !query?.leadQuality?.status;
 
   const selPkg = form.packages[form.selectedPackageIndex] || form.packages[0];
   const selComputed = computed[form.selectedPackageIndex] || computed[0];
@@ -183,6 +188,12 @@ export default function QuoteBuilderPage({ mode }) {
           <span className="hidden lg:inline">{showPreview ? 'Hide PDF preview' : 'Show PDF preview'}</span>
         </button>
       </div>
+      {qualityMissing && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-red-200 bg-red-50 px-6 py-2.5 text-sm">
+          <span className="font-semibold text-red-700">Mark the lead quality before saving this quote:</span>
+          <LeadQualityToggle queryId={queryId} value={query?.leadQuality} invalidate={[['query', queryId]]} />
+        </div>
+      )}
 
       <div className="flex gap-6 px-6 py-6">
       <div className="min-w-0 flex-1 space-y-6">

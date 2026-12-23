@@ -408,7 +408,7 @@ export default function ConversionPage() {
 
             {/* Comments */}
             <div className="mt-4">
-              <label className="label">Comments</label>
+              <label className="label">Comment <span className="text-red-500">*</span> <span className="font-normal text-slate-400">saved in the trip’s notes</span></label>
               <textarea rows={3} className="input" placeholder="Any comments regarding verification or prices etc.." value={comment} onChange={(e) => setComment(e.target.value)} />
             </div>
 
@@ -425,7 +425,7 @@ export default function ConversionPage() {
             {/* Actions */}
             <div className="mt-5 flex items-center gap-3 border-t border-slate-100 pt-4">
               <button
-                onClick={() => convertMut.mutate()}
+                onClick={() => (comment.trim().length < 3 ? toast.error('Write a comment for this booking') : convertMut.mutate())}
                 disabled={!verified || convertMut.isPending || !rows.length}
                 className={cn('btn-primary px-6', (!verified || !rows.length) && 'cursor-not-allowed opacity-50')}
               >

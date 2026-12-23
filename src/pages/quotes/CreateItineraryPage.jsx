@@ -160,9 +160,10 @@ export default function CreateItineraryPage() {
     setNotes(q.terms || '');
   }, [q]);
 
-  // Blank days take the saved day that matches the route picked for them in the quote
-  // ("srinagar to gulmarg" → the saved "Srinagar to Gulmarg"), once both have loaded. Days that
-  // already have text are left alone.
+  // Blank days are filled once both have loaded: first the saved day that matches the route
+  // picked for them in the quote ("srinagar to gulmarg" → the saved "Srinagar to Gulmarg"),
+  // then the trip destination's own day-wise plan from Settings › Destinations (day 1 from its
+  // day 1, the last day from its departure day). Days that already have text are left alone.
   useEffect(() => {
     if (autoFilled.current || !q || !library.length || !days.length) return;
     autoFilled.current = true;
@@ -171,8 +172,8 @@ export default function CreateItineraryPage() {
     const add = (n, r) => { if (r) routes.set(n, [...(routes.get(n) || []), r]); };
     for (const t of pkg0.transports || []) for (const n of (t.days?.length ? t.days : [t.day || 1])) add(n, t.serviceLocation);
     for (const a of pkg0.activities || []) for (const n of (a.days?.length ? a.days : [1])) add(n, a.name);
-    if (!routes.size) return;
-    const tripIds = new Set((q.query?.destinations || []).map((d) => String(d?._id || d)));
+    const tripOrder = (q.query?.destinations || []).map((d) => String(d?._id || d));
+    const tripIds = new Set(tripOrder);
     const lib = [...library].sort((a, b) => (tripIds.has(b.destId) ? 1 : 0) - (tripIds.has(a.destId) ? 1 : 0));
     const used = new Set();
     let filled = 0;
@@ -184,9 +185,26 @@ export default function CreateItineraryPage() {
       filled++;
       return { ...d, ...fromLibrary(m), autoDesc: String(m.description || '').trim() };
     });
+    // The destination's plan: the first trip destination with a multi-day plan (e.g. Kashmir,
+    // 6 days), else every trip destination's saved days in the trip's order.
+    const daysOfDest = (did) => library.filter((t) => t.destId === did).sort((a, b) => a.pos - b.pos);
+    let plan = [];
+    for (const did of tripOrder) { const ds = daysOfDest(did); if (ds.length >= 2) { plan = ds; break; } }
+    if (!plan.length) plan = tripOrder.flatMap(daysOfDest);
+    const departure = plan.find((t) => !fitsDay(t.title, { first: true, last: false }));
+    for (let i = 0; i < next.length; i++) {
+      const d = next[i];
+      if (d.title || String(d.description || '').trim()) continue;
+      const first = i === 0, last = i === next.length - 1;
+      const t = last && next.length > 1 && departure && !used.has(departure.key) ? departure : plan[i];
+      if (!t || used.has(t.key) || !fitsDay(t.title, { first, last })) continue;
+      used.add(t.key);
+      filled++;
+      next[i] = { ...d, ...fromLibrary(t), autoDesc: String(t.description || '').trim() };
+    }
     if (filled) {
       setDays(next);
-      toast.success(`${filled} day${filled === 1 ? '' : 's'} filled from your saved itinerary by route — check and save`);
+      toast.success(`${filled} day${filled === 1 ? '' : 's'} filled from your saved itinerary (Settings › Destinations) — check and save`);
     }
   }, [q, library, days]);
 
