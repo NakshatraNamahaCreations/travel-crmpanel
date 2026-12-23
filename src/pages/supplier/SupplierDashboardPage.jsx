@@ -8,7 +8,7 @@ import { StatusPill, inr } from '../../components/supplier/SupplierFields.jsx';
 function Stat({ icon: Icon, label, value, sub }) {
   return (
     <div className="card flex items-center gap-3">
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-600"><Icon size={19} /></span>
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Icon size={19} /></span>
       <div>
         <p className="stat">{value}</p>
         <p className="text-xs text-slate-500">{label}{sub ? ` · ${sub}` : ''}</p>
@@ -73,13 +73,13 @@ export default function SupplierDashboardPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><CalendarClock size={17} className="text-teal-600" /> Upcoming bookings</h2>
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><CalendarClock size={17} className="text-brand-600" /> Upcoming bookings</h2>
           <div className="mt-4 rounded-xl bg-slate-50 px-4 py-8 text-center text-[13px] text-slate-500">
             No bookings yet. Bookings from travel agents will appear here.
           </div>
         </div>
         <div className="card">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><IndianRupee size={17} className="text-teal-600" /> Money due / paid</h2>
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><IndianRupee size={17} className="text-brand-600" /> Money due / paid</h2>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-amber-50 p-4">
               <p className="text-xs text-amber-700">Due to you</p>

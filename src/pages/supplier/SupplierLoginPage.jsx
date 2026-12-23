@@ -58,10 +58,10 @@ export default function SupplierLoginPage() {
   const N = notice && NOTICE[notice.kind];
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-900 via-teal-800 to-slate-900 px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-brand-900 px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-2 text-white">
-          <Store size={24} className="text-teal-300" />
+          <Store size={24} className="text-brand-400" />
           <span className="text-lg font-semibold">Supplier Sign-in</span>
         </div>
         <form onSubmit={submit} className="card space-y-4 p-6 shadow-xl sm:p-7">

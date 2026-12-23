@@ -52,7 +52,7 @@ function Section({ icon: Icon, title, children }) {
   return (
     <section className="card p-5 sm:p-6">
       <h2 className="mb-4 flex items-center gap-2 text-[15px] font-semibold text-slate-900">
-        <Icon size={17} className="text-teal-600" /> {title}
+        <Icon size={17} className="text-brand-600" /> {title}
       </h2>
       {children}
     </section>
@@ -102,10 +102,10 @@ export default function SupplierSignupPage() {
   const err = (k) => errors[k];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-teal-50 to-surface">
-      <header className="bg-teal-900">
+    <div className="min-h-screen bg-gradient-to-b from-brand-50 to-surface">
+      <header className="bg-slate-900">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4">
-          <span className="flex items-center gap-2 text-sm font-bold text-white"><Store size={19} className="text-teal-300" /> Supplier Sign-up</span>
+          <span className="flex items-center gap-2 text-sm font-bold text-white"><Store size={19} className="text-brand-400" /> Supplier Sign-up</span>
           <Link to="/supplier/login" className="text-sm font-medium text-white/80 hover:text-white">Already registered? Sign in</Link>
         </div>
       </header>
@@ -134,8 +134,8 @@ export default function SupplierSignupPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {[['hotel', 'Hotel', 'Rooms, prices and availability', Hotel], ['transport', 'Transport', 'Cab, tempo traveller or bus', Bus]].map(([v, label, sub, Icon]) => (
                   <button type="button" key={v} onClick={() => setF((p) => ({ ...p, type: v }))}
-                    className={`flex items-center gap-3 rounded-xl border-2 p-4 text-left transition ${f.type === v ? 'border-teal-500 bg-teal-50' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
-                    <Icon size={26} className={f.type === v ? 'text-teal-600' : 'text-slate-400'} />
+                    className={`flex items-center gap-3 rounded-xl border-2 p-4 text-left transition ${f.type === v ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
+                    <Icon size={26} className={f.type === v ? 'text-brand-600' : 'text-slate-400'} />
                     <span>
                       <span className="block text-[15px] font-semibold text-slate-900">{label}</span>
                       <span className="block text-xs text-slate-500">{sub}</span>
@@ -149,7 +149,7 @@ export default function SupplierSignupPage() {
                   <p className="label">What vehicles do you run?</p>
                   <div className="flex flex-wrap gap-2">
                     {KINDS.map(([k, label]) => (
-                      <label key={k} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[13px] ${f.transportKinds.includes(k) ? 'border-teal-500 bg-teal-50 text-teal-800' : 'border-slate-200 bg-white'}`}>
+                      <label key={k} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[13px] ${f.transportKinds.includes(k) ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-slate-200 bg-white'}`}>
                         <input type="checkbox" checked={f.transportKinds.includes(k)} onChange={() => toggleKind(k)} /> {label}
                       </label>
                     ))}

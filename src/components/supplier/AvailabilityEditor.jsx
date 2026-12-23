@@ -102,7 +102,7 @@ export default function AvailabilityEditor({ hotel }) {
               : 'bg-white text-slate-700 border-slate-200';
             return (
               <button key={date} type="button" disabled={past} onClick={() => pick(date)}
-                className={`flex min-h-[58px] flex-col items-start rounded-lg border p-1.5 text-left transition disabled:opacity-40 ${tone} ${inRange(date) ? 'ring-2 ring-teal-500' : 'hover:border-slate-400'}`}>
+                className={`flex min-h-[58px] flex-col items-start rounded-lg border p-1.5 text-left transition disabled:opacity-40 ${tone} ${inRange(date) ? 'ring-2 ring-brand-500' : 'hover:border-slate-400'}`}>
                 <span className="text-[12px] font-semibold">{i + 1}</span>
                 <span className="mt-auto text-[10.5px] leading-tight">{closed ? 'Closed' : `${free ?? '–'} free`}</span>
                 {d?.price != null && !closed && <span className="hidden text-[10px] text-slate-400 sm:block">{inr(d.price)}</span>}

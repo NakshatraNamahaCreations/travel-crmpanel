@@ -11,7 +11,7 @@ function Card({ icon: Icon, title, children, note }) {
   return (
     <div className="card space-y-4">
       <div>
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><Icon size={17} className="text-teal-600" /> {title}</h2>
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><Icon size={17} className="text-brand-600" /> {title}</h2>
         {note && <p className="mt-0.5 text-xs text-slate-500">{note}</p>}
       </div>
       {children}
