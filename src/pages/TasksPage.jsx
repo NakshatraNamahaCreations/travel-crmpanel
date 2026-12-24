@@ -6,6 +6,7 @@ import { Search, SlidersHorizontal, RefreshCw, Info, MoreVertical, Check, X, Pho
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { tasksApi } from '../api/tasks.js';
+import NextFollowUpModal from '../components/trips/NextFollowUpModal.jsx';
 import { usersApi, destinationsApi } from '../api/masterData.js';
 import AsyncSelect from '../components/form/AsyncSelect.jsx';
 import { cn } from '../lib/cn.js';
@@ -63,10 +64,15 @@ export default function TasksPage() {
   // A trip's Tasks & Comments panel reads the same comments.
   const refresh = () => { qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['comments'] }); };
 
+  // Closing the last follow-up of an open lead asks for the next one (the server says so).
+  const [nextFor, setNextFor] = useState(null);
   const resolveMut = useMutation({
-    mutationFn: (id) => tasksApi.resolve(id),
-    onSuccess: () => { toast.success('Marked as resolved'); refresh(); },
-    onError: (e) => toast.error(e.message),
+    mutationFn: ({ id, next }) => tasksApi.resolve(id, next),
+    onSuccess: () => { toast.success('Marked as resolved'); setNextFor(null); refresh(); },
+    onError: (e, vars) => {
+      if (/next follow-up/i.test(e.message || '') && !vars.next) return setNextFor(vars.id);
+      toast.error(e.message);
+    },
   });
 
   const dt = (d) => (d ? format(new Date(d), 'd MMM yyyy') : '—');
@@ -149,7 +155,7 @@ export default function TasksPage() {
                       <td data-th="Assigned To" className="px-4 py-3 text-gray-600">{t.assignedTo?.name || '—'}</td>
                       <td className="px-4 py-3 text-right">
                         {!t.isResolved
-                          ? <RowMenu onResolve={() => resolveMut.mutate(t._id)} />
+                          ? <RowMenu onResolve={() => resolveMut.mutate({ id: t._id })} />
                           : <span className="inline-flex items-center gap-1 text-xs font-medium text-green-600"><Check size={13} /> Done</span>}
                       </td>
                     </tr>
@@ -162,6 +168,7 @@ export default function TasksPage() {
         </div>
       </section>
 
+      <NextFollowUpModal open={!!nextFor} onClose={() => setNextFor(null)} pending={resolveMut.isPending} onSave={(next) => resolveMut.mutate({ id: nextFor, next })} />
       <FiltersPanel
         open={showFilters}
         initial={applied}

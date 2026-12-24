@@ -32,6 +32,7 @@ import { ProformaSection, ProfitSection, GstInvoiceModal } from '../../component
 import DocsVouchers from '../../components/trips/DocsVouchers.jsx';
 import SendWhatsAppModal from '../../components/trips/SendWhatsAppModal.jsx';
 import { useConfirm } from '../../components/ui/ConfirmProvider.jsx';
+import NextFollowUpModal, { FollowUpField, followUpIso } from '../../components/trips/NextFollowUpModal.jsx';
 
 const TERMINAL_LABEL = { canceled: 'Canceled', dropped: 'Dropped', dead: 'Dead Lead' };
 const DEAD_REASONS = [
@@ -150,14 +151,15 @@ function DeadLeadModal({ mode, onClose, onConfirm, pending }) {
   const [reason, setReason] = useState('');
   const [comment, setComment] = useState('');
   const [backTo, setBackTo] = useState('new_query');
+  const [when, setWhen] = useState('');
   const toDead = mode === 'to_dead';
-  useEffect(() => { setReason(''); setComment(''); setBackTo('new_query'); }, [mode]);
+  useEffect(() => { setReason(''); setComment(''); setBackTo('new_query'); setWhen(''); }, [mode]);
   const submit = () => {
     if (toDead && !reason) return toast.error('Choose a reason: Not Answered or Not Interested');
     if (comment.trim().length < 3) return toast.error('A comment is required');
-    onConfirm(toDead
-      ? { status: 'dead', deadReason: reason, comment: comment.trim() }
-      : { status: backTo, comment: comment.trim() });
+    if (toDead) return onConfirm({ status: 'dead', deadReason: reason, comment: comment.trim() });
+    const followUpAt = followUpIso(when);
+    if (followUpAt) onConfirm({ status: backTo, comment: comment.trim(), followUpAt });
   };
   return (
     <Modal open={!!mode} onClose={onClose} title={toDead ? 'Move to Dead Leads' : 'Move back from Dead Leads'} width="max-w-lg">
@@ -195,6 +197,7 @@ function DeadLeadModal({ mode, onClose, onConfirm, pending }) {
             </select>
           </div>
         )}
+        {!toDead && <FollowUpField value={when} onChange={setWhen} />}
         <div>
           <label className="label">Comment <span className="text-red-500">*</span></label>
           <textarea
@@ -221,11 +224,13 @@ function DeadLeadModal({ mode, onClose, onConfirm, pending }) {
 function ConversationModal({ mode, onClose, onConfirm, pending }) {
   const [comment, setComment] = useState('');
   const [backTo, setBackTo] = useState('in_progress');
+  const [when, setWhen] = useState('');
   const toConv = mode === 'to_conv';
-  useEffect(() => { setComment(''); setBackTo('in_progress'); }, [mode]);
+  useEffect(() => { setComment(''); setBackTo('in_progress'); setWhen(''); }, [mode]);
   const submit = () => {
     if (comment.trim().length < 3) return toast.error('A comment is required');
-    onConfirm({ status: toConv ? 'in_conversation' : backTo, comment: comment.trim() });
+    const followUpAt = followUpIso(when);
+    if (followUpAt) onConfirm({ status: toConv ? 'in_conversation' : backTo, comment: comment.trim(), followUpAt });
   };
   return (
     <Modal open={!!mode} onClose={onClose} title={toConv ? 'Move to In Conversation' : 'Move back from In Conversation'} width="max-w-lg">
@@ -244,6 +249,7 @@ function ConversationModal({ mode, onClose, onConfirm, pending }) {
             </select>
           </div>
         )}
+        <FollowUpField value={when} onChange={setWhen} />
         <div>
           <label className="label">Comment <span className="text-red-500">*</span></label>
           <textarea
@@ -272,6 +278,7 @@ function AddCommentModal({ open, onClose, onSave, pending }) {
   const [assignee, setAssignee] = useState(null);
   const submit = () => {
     if (!body.trim()) return toast.error('Enter a comment');
+    if (actionable && !dueDate) return toast.error('Set the due date for this follow-up');
     onSave({ body, isActionable: actionable, dueDate: localInputToIso(dueDate), assignedTo: assignee?._id });
     setBody(''); setDueDate(''); setAssignee(null); setActionable(true);
   };
@@ -284,7 +291,7 @@ function AddCommentModal({ open, onClose, onSave, pending }) {
           <span><span className="text-sm font-medium text-gray-800">Mark it as actionable comment</span><br /><span className="text-xs text-gray-400">This will make it show up in the demanding comments section</span></span>
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><label className="label">Due Date (optional)</label><input type="datetime-local" className="input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
+          <div><label className="label">Due Date {actionable ? <span className="text-red-500">*</span> : '(optional)'}</label><input type="datetime-local" className="input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
           <div><label className="label">Assign To (optional)</label><AsyncSelect loadOptions={usersApi.search} value={assignee} onChange={setAssignee} placeholder="Leave empty for yourself" /></div>
         </div>
         <div className="flex justify-end gap-2 pt-1"><button onClick={onClose} className="btn-secondary">Cancel</button><button onClick={submit} disabled={pending} className="btn-primary">{pending ? 'Saving…' : 'Save'}</button></div>
@@ -381,13 +388,31 @@ const lostMut = useMutation({
     },
     onError: (e) => toast.error(e.message),
   });
-  const toggleResolve = useMutation({ mutationFn: ({ cid, isResolved }) => commentsApi.update(cid, { isResolved }), onSuccess: refreshComments });
+  const [nextFor, setNextFor] = useState(null); // task id waiting for its next follow-up
+  const toggleResolve = useMutation({
+    mutationFn: ({ cid, isResolved, next }) => commentsApi.update(cid, { isResolved, nextFollowUp: next }),
+    onSuccess: () => { setNextFor(null); refreshComments(); qc.invalidateQueries({ queryKey: ['tasks'] }); },
+    onError: (e, vars) => {
+      if (/next follow-up/i.test(e.message || '') && !vars.next) return setNextFor(vars.cid);
+      toast.error(e.message);
+    },
+  });
 
   if (isLoading) return <div className="py-20 text-center text-gray-400">Loading…</div>;
   if (!q) return <div className="py-20 text-center text-gray-500">Query not found.</div>;
 
   // An open lead moves to another stage only after its lead quality is marked.
   const needsQuality = ['new_query', 'in_progress', 'in_conversation'].includes(q.status) && !q.leadQuality?.status;
+  // Follow-ups are mandatory until the lead is closed.
+  const isOpenLead = ['new_query', 'in_progress', 'in_conversation'].includes(q.status);
+  const pendingFollowUps = comments.filter((c) => c.isActionable && !c.isResolved && c.dueDate);
+  const nextFollowUp = pendingFollowUps.map((c) => new Date(c.dueDate)).sort((a, b) => a - b)[0];
+  const resolveTask = (cid, isResolved) => {
+    const c = comments.find((x) => x._id === cid);
+    const last = isResolved && isOpenLead && c?.isActionable && !pendingFollowUps.some((x) => x._id !== cid);
+    if (last) return setNextFor(cid);
+    toggleResolve.mutate({ cid, isResolved });
+  };
   const gate = (fn) => () => {
     if (needsQuality) return toast.error('Mark the lead quality first: Qualified, Not Qualified or Not Answered');
     fn();
@@ -436,6 +461,20 @@ const lostMut = useMutation({
                 <span>Lead quality{needsQuality && <span className="text-red-500"> *</span>}:</span>
                 <LeadQualityToggle queryId={id} value={q.leadQuality} invalidate={[['query', id]]} />
                 {needsQuality && <span className="font-medium text-red-600">Required before moving this lead</span>}
+              </div>
+            )}
+            {isOpenLead && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                {nextFollowUp ? (
+                  <span className={cn('font-medium', nextFollowUp < new Date() ? 'text-red-600' : 'text-gray-600')}>
+                    Next follow-up: {format(nextFollowUp, 'd MMM, h:mm a')}{nextFollowUp < new Date() ? ' (overdue)' : ''}
+                  </span>
+                ) : (
+                  <>
+                    <span className="font-semibold text-red-600">No follow-up set: every open lead needs one</span>
+                    <button onClick={() => setCommentOpen(true)} className="rounded-md border border-red-200 bg-red-50 px-2 py-0.5 font-medium text-red-700 hover:bg-red-100">Add follow-up</button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -512,7 +551,7 @@ const lostMut = useMutation({
             canConvert={BEFORE_CONVERT.includes(q.status)}
             onShare={setShareQuoteId}
             onAddComment={() => setCommentOpen(true)}
-            onToggleResolve={(cid, isResolved) => toggleResolve.mutate({ cid, isResolved })}
+            onToggleResolve={resolveTask}
             onSaved={refresh}
           />
         )}
@@ -525,6 +564,7 @@ const lostMut = useMutation({
       </div>
 
       <DeadLeadModal mode={deadMode} onClose={() => setDeadMode(null)} onConfirm={(d) => deadMut.mutate(d)} pending={deadMut.isPending} />
+      <NextFollowUpModal open={!!nextFor} onClose={() => setNextFor(null)} pending={toggleResolve.isPending} onSave={(next) => toggleResolve.mutate({ cid: nextFor, isResolved: true, next })} />
       <ConversationModal mode={convMode} onClose={() => setConvMode(null)} onConfirm={(d) => convMut.mutate(d)} pending={convMut.isPending} />
       <LostModal mode={lostMode} onClose={() => setLostMode(null)} onConfirm={(d) => lostMut.mutate(d)} pending={lostMut.isPending} />
       <AddCommentModal open={commentOpen} onClose={() => setCommentOpen(false)} onSave={(d) => addCommentMut.mutate(d)} pending={addCommentMut.isPending} />

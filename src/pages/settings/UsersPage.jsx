@@ -19,15 +19,17 @@ import { roleDefaultGranted } from '../../lib/permissions.js';
 import PermissionSections from '../../components/PermissionSections.jsx';
 import FilterDrawer, { countFilters } from '../../components/ui/FilterDrawer.jsx';
 
-const ROLES = ['admin', 'manager', 'sales', 'operations', 'accounts', 'marketing'];
+const ROLES = ['admin', 'manager', 'sales', 'operations', 'accounts', 'marketing', 'viewer'];
+// 'viewer' is the read-only login: sees every page's data, cannot change anything.
+const roleName = (r) => (r === 'viewer' ? 'Viewer (read only)' : capitalise(r));
 
 const EMPTY_FILTERS = { role: '' };
 const FILTER_FIELDS = [
-  { key: 'role', label: 'Role', type: 'select', options: ROLES.map((r) => ({ value: r, label: capitalise(r) })) },
+  { key: 'role', label: 'Role', type: 'select', options: ROLES.map((r) => ({ value: r, label: roleName(r) })) },
 ];
 const ROLE_BADGE = {
   admin: 'bg-purple-50 text-purple-700', manager: 'bg-blue-50 text-blue-700',
-  sales: 'bg-green-50 text-green-700', operations: 'bg-amber-50 text-amber-700', accounts: 'bg-cyan-50 text-cyan-700', marketing: 'bg-pink-50 text-pink-700',
+  sales: 'bg-green-50 text-green-700', operations: 'bg-amber-50 text-amber-700', accounts: 'bg-cyan-50 text-cyan-700', marketing: 'bg-pink-50 text-pink-700', viewer: 'bg-slate-100 text-slate-700',
 };
 
 function UserForm({ existing, onSaved }) {
@@ -109,7 +111,7 @@ function UserForm({ existing, onSaved }) {
         <div><label className="label">Phone</label><input className="input" value={f.phone} onChange={set('phone')} /></div>
       </div>
       <div><label className="label">Email</label><input type="email" name="new-user-email" autoComplete="off" className="input" value={f.email} onChange={set('email')} disabled={isEdit} /></div>
-      <div><label className="label">Role</label><Select className="input" value={f.role} onChange={pickRole} aria-label="Role">{ROLES.map((r) => <option key={r} value={r}>{capitalise(r)}</option>)}</Select></div>
+      <div><label className="label">Role</label><Select className="input" value={f.role} onChange={pickRole} aria-label="Role">{ROLES.map((r) => <option key={r} value={r}>{roleName(r)}</option>)}</Select></div>
       <div><label className="label">{isEdit ? 'Reset Password (optional)' : 'Password'}</label><div className="relative">
         <input type={showPw ? 'text' : 'password'} name="new-user-password" autoComplete="new-password" className="input pr-11" value={f.password} onChange={set('password')} placeholder={isEdit ? 'Leave blank to keep' : ''} />
         <button type="button" onClick={() => setShowPw((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title={showPw ? 'Hide password' : 'Show password'} aria-label={showPw ? 'Hide password' : 'Show password'}>
@@ -198,7 +200,7 @@ export default function UsersPage() {
     { key: 'name', header: 'Name', render: (u) => (
       <div><div className="font-medium text-gray-900">{u.name}</div><div className="text-xs text-gray-400">{u.email}</div></div>
     ) },
-    { key: 'role', header: 'Role', render: (u) => <span className={cn('rounded px-2 py-0.5 text-xs font-medium capitalize', ROLE_BADGE[u.role])}>{u.role}</span> },
+    { key: 'role', header: 'Role', render: (u) => <span className={cn('rounded px-2 py-0.5 text-xs font-medium capitalize', ROLE_BADGE[u.role])}>{u.role === 'viewer' ? 'Viewer (read only)' : u.role}</span> },
     { key: 'team', header: 'Team', render: (u) => u.team?.name || '—' },
     { key: 'phone', header: 'Phone', render: (u) => u.phone || '—' },
     { key: 'status', header: 'Status', render: (u) => (

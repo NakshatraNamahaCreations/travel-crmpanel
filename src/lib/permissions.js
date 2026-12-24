@@ -125,6 +125,8 @@ const ROLE_ACTIONS = {
   ],
   // Marketing adds and edits leads, imports lead sheets, and manages lead sources, tracking,
   // integrations and message templates. Reassigning leads stays with managers unless ticked.
+  // Read only: the whole team's data, no actions (the server also refuses every change).
+  viewer: ['data.view_all'],
   marketing: [
     'data.view_all',
     'trips.create', 'trips.edit',
@@ -141,7 +143,7 @@ const ROLE_ACTIONS = {
 };
 export const ROLE_DEFAULTS = Object.fromEntries(
   Object.entries(ROLE_ACTIONS).map(([role, keys]) => [
-    role, [...keys, ...PAGES.filter((pg) => (pg.roles || []).includes(role)).map((pg) => pg.key)],
+    role, [...keys, ...PAGES.filter((pg) => (role === 'viewer' ? pg.section !== 'settings' : (pg.roles || []).includes(role))).map((pg) => pg.key)],
   ])
 );
 

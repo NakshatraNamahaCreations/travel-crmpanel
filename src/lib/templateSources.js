@@ -139,6 +139,13 @@ export const TEMPLATE_SOURCES = [
     links?.review_link || links?.review || company.whyUs?.reviewLinks?.[0]?.url || org?.website || company.website || '' },
 ];
 
+// One day of the trip: filled only by the automatic "today's plan" message each morning.
+TEMPLATE_SOURCES.push(
+  { key: 'day_number', group: 'Trip day', label: 'Day number (automatic daily message)', resolve: ({ day }) => (day?.dayNumber ? String(day.dayNumber) : '') },
+  { key: 'day_title', group: 'Trip day', label: "Day's title (automatic daily message)", resolve: ({ day }) => String(day?.title || '') },
+  { key: 'day_plan', group: 'Trip day', label: "Day's plan (automatic daily message)", resolve: ({ day }) => String(day?.description || '') },
+);
+
 export const SOURCE_GROUPS = [...new Set(TEMPLATE_SOURCES.map((s) => s.group))];
 
 export const sourceByKey = (key) => TEMPLATE_SOURCES.find((s) => s.key === key);

@@ -16,6 +16,19 @@ import { cn } from '../../lib/cn.js';
 import { tripNo, localInputToIso } from '../../lib/format.js';
 
 const PAGE_SIZE = 15;
+const OPEN_LEAD = ['new_query', 'in_progress', 'in_conversation'];
+// Follow-ups are mandatory until a lead is closed: the next one, red when missing or overdue.
+function NextFollowUp({ q }) {
+  if (!OPEN_LEAD.includes(q.status)) return null;
+  if (!q.nextFollowUp) return <p className="text-[11.5px] font-semibold text-red-600">No follow-up set</p>;
+  const d = new Date(q.nextFollowUp);
+  const late = d < new Date();
+  return (
+    <p className={cn('whitespace-nowrap text-[11.5px] font-semibold', late ? 'text-red-600' : 'text-emerald-700')}>
+      <CalendarDays size={11} className="mr-1 inline -translate-y-px" />{format(d, 'd MMM, h:mm a')}{late ? ' · overdue' : ''}
+    </p>
+  );
+}
 // Who a lead is assigned to: initials + name, or an amber "Unassigned" so gaps stand out.
 function AssigneeChip({ user, small = false }) {
   if (!user?.name) {
@@ -454,6 +467,7 @@ export default function TripsListPage() {
                             <span className="text-[11px] text-gray-400">• {formatDistanceToNow(new Date(q.latestQuote.createdAt), { addSuffix: true })}</span>
                           </p>
                         )}
+                        <NextFollowUp q={q} />
                         {q.lastComment && (
                           <div className="flex items-start gap-1.5">
                             <MessageSquare size={13} className="mt-0.5 shrink-0 text-gray-400" />
@@ -534,6 +548,7 @@ export default function TripsListPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
+                        <NextFollowUp q={q} />
                         {q.lastComment ? (
                           <>
                             <p className="max-w-[190px] truncate text-[12.5px] text-gray-700">{q.lastComment.body}</p>
@@ -607,6 +622,7 @@ function AddFollowUpModal({ query, onClose, onSaved }) {
   });
   const submit = () => {
     if (!body.trim()) return toast.error('Enter a comment');
+    if (actionable && !dueDate) return toast.error('Set the follow-up date and time');
     saveMut.mutate();
   };
 
@@ -633,7 +649,7 @@ function AddFollowUpModal({ query, onClose, onSaved }) {
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="label">Due Date <span className="font-normal text-slate-400">(optional)</span></label>
+              <label className="label">Due Date {actionable ? <span className="text-red-500">*</span> : <span className="font-normal text-slate-400">(optional)</span>}</label>
               <input type="datetime-local" className="input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
               <p className="mt-1 text-xs text-slate-400">If it needs to be resolved at a specific time</p>
             </div>

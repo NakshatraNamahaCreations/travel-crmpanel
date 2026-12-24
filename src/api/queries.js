@@ -18,8 +18,9 @@ export const queriesApi = {
   setStatus: (id, status, lostReason, reminderOn, comment) =>
     api.patch(`/queries/${id}/status`, { status, lostReason, reminderOn, comment }).then((r) => r.data.data),
   // Into Dead Leads (with a reason) or back out of it; the comment is required either way.
-  moveDead: (id, { status, deadReason, comment }) =>
-    api.patch(`/queries/${id}/status`, { status, deadReason, comment }).then((r) => r.data.data),
+  // followUpAt: the next follow-up, required when the lead lands in an open stage.
+  moveDead: (id, { status, deadReason, comment, followUpAt }) =>
+    api.patch(`/queries/${id}/status`, { status, deadReason, comment, followUpAt }).then((r) => r.data.data),
   remove: (id) => api.delete(`/queries/${id}`).then((r) => r.data.data),
   // What the company's next trip reference will be — a look, not a claim on it.
   nextReference: () => api.get('/queries/next-reference').then((r) => r.data.data.referenceId),
